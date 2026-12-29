@@ -149,7 +149,7 @@ end
 -- A record: price, place, since (when that price came), calm (steady before it), changed, hop, free (what ended by then does
 -- not count), at (last heard: the record goes PRICE_KEEP s after it, Net.Discovery), and from 1 on the older prices, oldest
 -- first ({ price, from, till }), those of one minute as one: never more than about a dozen.
-NETK.PRICE_SETTLE = 600
+NETK.PRICE_SETTLE = 60
 NETK.PRICE_SLIP = 60
 NETK.PRICE_KEEP = 720 -- (longer than any row stays listed without a word from its driver)
 fb.prices, fb.hourPrices = {}, {}

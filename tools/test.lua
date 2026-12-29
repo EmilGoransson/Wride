@@ -62,5 +62,15 @@ for _, order in ipairs({ "price", "ready", "best", "offer" }) do
 		print((good and "ok   " or "FAIL ") .. order .. ": " .. got)
 	end
 end
+-- fares close together: the cheapest is still picked, for every rider
+W.drivers = {}
+for i, p in ipairs({ 20000, 30000, 25000, 21000 }) do local d = driver("Close Lock" .. i, p) W.drivers[d.key] = d end
+local dearer = 0
+for r = 1, 40 do
+	W.myKey = "test rider-" .. r
+	if W.DriverList.Sorted("offer")[1].price ~= 20000 then dearer = dearer + 1 end
+end
+if dearer > 0 then failed = failed + 1 end
+print((dearer == 0 and "ok   " or "FAIL ") .. "close fares: " .. dearer .. " of 40 riders offered a dearer driver")
 if W.lastError then print("lastError: " .. tostring(W.lastError)) end
 os.exit((failed == 0 and #problems == 0) and 0 or 1)

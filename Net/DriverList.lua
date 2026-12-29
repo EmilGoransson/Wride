@@ -154,7 +154,7 @@ end
 -- Close: at most CLOSE_FARE above the cheapest, and at most half as much again, where the cheapest counts as the next full step
 -- (10 silver below 1 gold, 25 silver from there on; an exact step is itself): 1g 98s counts as 2g, so 3g is still close. A few
 -- copper less by one driver then push nobody out; a real cut does. (CLOSE_FARE 0: off, for tests where every copper counts.)
-DL.CLOSE_FARE = 10000
+DL.CLOSE_FARE = 0
 local function closeTo(low, price)
 	if DL.CLOSE_FARE <= 0 then return false end
 	local step = low < 10000 and 1000 or 2500
