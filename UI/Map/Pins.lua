@@ -244,7 +244,6 @@ local function Tooltip(pin)
 	local lines = {}
 	local function add(words, colour) lines[#lines + 1] = { words, colour } end
 	if service ~= name then add(name, "muted") end
-	if pin.creator then add(W.L["Wyft founder"], "gold") end
 	-- a Pioneer: the shipped list only (Theme.Widgets' T.PioneerLook; a founder: none)
 	local look = type(Th.PioneerLook) == "function" and Th.PioneerLook(pin.key) or nil
 	local spec = look and type(Th.PIONEER) == "table" and Th.PIONEER[look] or nil
@@ -821,20 +820,8 @@ local function Paint(pin, d, chosen, glow, creator)
 			pin.body:SetAlpha(state == "paused" and 0.65 or 1)
 		end
 	end
-	-- the VIG look: the same mark on a gold disc (Media/portal_gold: same size, same place, same turn)
-	-- (2.8.2) asked once per repaint (it looks the key up): the portal mark, the crown and the badge all use the answer
-	local vigGold = not creator and false
-	local gold = pin.portal and vigGold
-	if gold ~= (pin.goldMark == true) then
-		local ok, loaded = pcall(pin.glyph.SetTexture, pin.glyph, MEDIA .. (gold and "portal_gold" or "portal"))
-		if gold and not (ok and loaded ~= false) then
-			pcall(pin.glyph.SetTexture, pin.glyph, MEDIA .. "portal") -- the file is not there yet (no restart): the usual mark
-			gold = false
-		end
-		pin.goldMark = gold
-	end
 	-- only the creator's pin (and the chosen one) animate for ever; the rest glow still
-	if state == "open" and (creator or chosen) then StartPulse(pin) else StopPulse(pin) end
+	if state == "open" and chosen then StartPulse(pin) else StopPulse(pin) end
 	if pin.auraRing then
 		pin.auraRing:SetGold(pin.rank ~= nil and pin.rank >= 1000)
 		if state == "open" then
@@ -854,21 +841,11 @@ local function Paint(pin, d, chosen, glow, creator)
 			pin.aura:Hide()
 		end
 	end
-	if creator then
-		StartCreator(pin)
-		ShowCrown(pin, d)
-		ShowTopMedal(pin, nil)
-	elseif vigGold then
-		StopCreator(pin)
-		ShowCrown(pin, d, "gold")
-		ShowTopMedal(pin, nil)
-	else
-		StopCreator(pin)
-		HideCrown(pin)
-		local medalId = topRank and W.FX and type(W.FX.TitleForRung) == "function" and W.FX.TitleForRung(topRung, false) or nil
-		ShowTopMedal(pin, medalId)
-	end
-	ShowBadge(pin, d, vigGold)
+	StopCreator(pin)
+	HideCrown(pin)
+	local medalId = topRank and W.FX and type(W.FX.TitleForRung) == "function" and W.FX.TitleForRung(topRung) or nil
+	ShowTopMedal(pin, medalId)
+	ShowBadge(pin, d)
 	StartPortalSpin(pin)
 	local fav = IsFav(d.key) and true or false
 	if pin.heartSet ~= fav then

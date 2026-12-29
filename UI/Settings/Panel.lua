@@ -254,16 +254,6 @@ local function build(win)
 	for _, b in ipairs(badges) do
 		if type(b) == "table" and S(b.id) then choices[#choices + 1] = b end
 	end
-	-- (r54 B) a founder's crown is the automatic choice, picked by default: it replaces None (the crown shows
-	-- unless a badge is picked, so None would be a lie). Picking it clears the saved badge ("").
-	-- It comes from W.IsCreator on the player's own character; nobody else gets the tile.
-	local mine = W.myKey or (W.UnitName and W.Key and W.Key(W.UnitName("player")))
-	if type(W.IsCreator) == "function" and mine and W.IsCreator(mine) == true then
-		choices[1] = { id = "", founder = true, name = W.L["Founder (automatic)"] }
-		st.founderPick = true
-	else
-		st.founderPick = nil
-	end
 	st.badgeRow = br
 	-- every badge whole: the last one's ring ends inside the row (wraps to a second row if needed)
 	local size = 36
@@ -295,13 +285,8 @@ local function build(win)
 		bbtn.ringOff:SetSize(size + 4, size + 4)
 		bbtn.ringOff:SetPoint("CENTER", bbtn, "CENTER")
 		-- one colour call: the game drops a second change of a texture's alpha made while the window's opening fade plays
-		if b.founder then bbtn.ringOff:SetVertexColor(T.RGB("gold", 0.35)) else bbtn.ringOff:SetVertexColor(T.RGB("line", 0.6)) end
-		if b.founder then
-			-- the founder tile is always on, in its own dim gold (never the chosen ring)
-			bbtn.founder = true
-			bbtn.preview = T.Crown(bbtn, size - 6, "settings")
-			bbtn.preview:SetPoint("CENTER", bbtn, "CENTER")
-		elseif b.id == "" then
+		bbtn.ringOff:SetVertexColor(T.RGB("line", 0.6))
+		if b.id == "" then
 			bbtn.icon = T.Icon(bbtn, "close", 16, "muted", "ARTWORK")
 			bbtn.icon:SetPoint("CENTER", bbtn, "CENTER")
 		else
@@ -313,7 +298,7 @@ local function build(win)
 				if type(bbtn.preview.SetStill) == "function" then pcall(bbtn.preview.SetStill, bbtn.preview, true) end
 			end
 		end
-		bbtn.id = b.founder and "\0founder" or b.id
+		bbtn.id = b.id
 		bbtn.badgeName = S(b.name) or b.id
 		bbtn:RegisterForClicks("LeftButtonUp")
 		safeScript(bbtn, "OnEnter", function(self) self.hover = true badgeMotion(self) end)
@@ -322,17 +307,14 @@ local function build(win)
 		safeScript(bbtn, "OnClick", function(self)
 			local ch = type(W.Char) == "function" and call(W.Char)
 			if type(ch) ~= "table" then return end
-			ch.badge = self.founder and "" or self.id -- the crown tile: no pick, the crown shows by itself
+			ch.badge = self.id
 			W.Fire("SETTINGS", "badge")
 			if type(W.SendBeacon) == "function" then call(W.SendBeacon) end
 			A.Pop(self, 0.3)
 			UI.UpdateSettings()
 		end)
-		if b.founder then
-			T.Tip(bbtn, W.L["Founder (automatic)"], W.L["Your founder's crown. It always shows on your pin and over your head. Pick it to show it on your card too, in place of another badge. It can't be given to anyone else."])
-		else
+
 			T.Tip(bbtn, S(b.name) or b.id, b.id == "" and W.L["No badge."] or W.Lf("Show the %s badge to riders.", S(b.name) or b.id))
-		end
 		st.badges[#st.badges + 1] = bbtn
 	end
 	dy = keyRow(drive, dy)
@@ -704,16 +686,13 @@ function UI.UpdateSettings()
 		st.lastBadge, st.lastReduce = badge, rm
 		local chosenName
 		for _, b in ipairs(st.badges or {}) do
-			local on = (b.founder and badge == "") or b.id == badge -- the crown tile (id "") is on while no badge is picked
+			local on = b.id == badge
 			b.ring:SetShown(on); b.ringOff:SetShown(not on)
 			b.bg:SetVertexColor(T.RGB(on and "raised" or "panel")); b.chosen = on
 			if on then chosenName = b.badgeName end
 			badgeMotion(b)
 		end
 		if st.badgeName then st.badgeName:SetText(chosenName or "") end
-		if st.badgeRow and st.founderPick then
-			st.badgeRow.desc:SetText(badge == "" and W.L["Founder (automatic): the crown shows on your card."] or W.L["Your badge shows on your card. Pick the crown to show it again."])
-		end
 	end
 	UI.LayoutSettings()
 end

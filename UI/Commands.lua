@@ -908,7 +908,6 @@ function W.MissingParts()
 	end
 	if type(W.Words) ~= "table" then out[#out + 1] = "Core_Words" end -- Core/Words.lua (2.4.2): the spam check reads it
 	if type(W.CountBelieved) ~= "function" then out[#out + 1] = "Net_Counts" end
-	if type(W.ProofCheck) ~= "function" then out[#out + 1] = "Core_Proof" end -- (2.9.6: without it nobody has a mark and nobody is left out)
 	if type(W.FindLog) ~= "table" then out[#out + 1] = "Net_FindLog" end
 	if type(W.ForYou) ~= "function" then out[#out + 1] = "Net_ForYou" end
 	if type(W.HelperChannelHint) ~= "function" then out[#out + 1] = "Net_HelperChannels" end

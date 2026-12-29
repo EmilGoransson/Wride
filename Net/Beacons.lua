@@ -1134,8 +1134,6 @@ function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	if Mod.noteHeard then W.Safe("note", Mod.noteHeard, d, f) else d.note = nil end
 	-- 2.6.2: field 24 "1" = this driver is open with their crew on call (absent, an older driver: off)
 	d.onCall = f[24] == "1" or nil
-	-- 2.6.3: field 25 "1" claims the VIG mark; 2.9.6: field 34 "1" says the driver holds the proof (Net.Vig)
-	if W.VigHeard then W.Safe("vig", W.VigHeard, key, f[25], d, f[34]) end
 	-- 2.9.0: field 30 = GLOW UP, one character ("1".."9" bars, "X" SUPERNOVA, "0" switched off); absent (an older driver,
 	-- nothing lit) or anything else: nil. The tier is worked out once here, not per repaint.
 	local glow = f[30]
@@ -1293,8 +1291,6 @@ function W.DriversSorted()
 		if pa ~= pb then return pa < pb end
 		local wa, wb = a.wuberHour == true, b.wuberHour == true
 		if wa ~= wb then return wa end
-		local ca, cb = a.creator == true, b.creator == true
-		if ca ~= cb then return ca end
 		local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
 		if ta ~= tb then return ta < tb end
 		return tostring(a.key) < tostring(b.key)
@@ -1672,16 +1668,14 @@ end
 function qArgs(first)
 	if first == nil then first = chanFlag() end
 	local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
-	local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
 	local ver = type(W.VERSION) == "string" and W.Clean(W.VERSION, 12) or ""
 	if ver == "" then -- (no version to say: the question as 2.6.4 sent it)
-		if vig then return { first, emblemOff or "", vig } end
-		if emblemOff then return { first, emblemOff } end
+				if emblemOff then return { first, emblemOff } end
 		return { first }
 	end
 	local claim = W.RealmClaimTag and W.RealmClaimTag()
-	if claim then return { first, emblemOff or "", vig or "", "", "", "", ver, "", claim } end
-	return { first, emblemOff or "", vig or "", "", "", "", ver }
+	if claim then return { first, emblemOff or "", "", "", "", "", ver, "", claim } end
+	return { first, emblemOff or "", "", "", "", "", ver }
 end
 
 -- Our internal realm as the game names it ("CAMWOW EU4 Realm 7"; Forever runs several per
@@ -1979,7 +1973,6 @@ function W.SendBeacon()
 	if Mod.scaleThere then W.Safe("second name", Mod.scaleThere, changed) end -- (2.9.11: due on my second name as well)
 	W.SendChannel("D", beaconArgs(b, "", (W.CHANNEL or ""):lower()))
 	if not typeHeldBack("") then claims.told, claims.toldAt = W.RulesetSure(), now() end
-	if Mod.sentD then W.Safe("vig", Mod.sentD) end
 	CX.beacon(b, changed)
 	-- (changed: this D, or one before it the channel budget dropped (Net.Channels' dirty mark), was a change)
 	local CHd = W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")

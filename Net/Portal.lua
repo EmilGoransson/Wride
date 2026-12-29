@@ -273,21 +273,10 @@ function W.FounderSummon(r, what)
 	return caster ~= nil and W.IsCreator(caster) == true
 end
 
--- true when the same trust checks pass and the caster is a non-founder VIG (any ruleset).
-function W.VigSummon(r, what)
-	if type(r) ~= "table" then return false end
-	local caster = summonCaster(r, what)
-	return caster ~= nil and false
-end
-
--- true when either W.FounderSummon or W.VigSummon answers exactly true (looked up at call time).
+-- Whether a summon gets the gold effects.
 function W.GoldSummon(r, what)
 	if type(W.FounderSummon) == "function" then
 		local ok, res = pcall(W.FounderSummon, r, what)
-		if ok and res == true then return true end
-	end
-	if type(W.VigSummon) == "function" then
-		local ok, res = pcall(W.VigSummon, r, what)
 		if ok and res == true then return true end
 	end
 	return false

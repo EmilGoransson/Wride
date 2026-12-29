@@ -1275,35 +1275,7 @@ local function buildFound(body)
 		founderLook(hero, rv)
 		if not paying then fitHeader(s, rv) end
 		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
-		local creator = rv.driverKey and type(W.IsCreator) == "function" and call(W.IsCreator, rv.driverKey) == true
-		local vig = not creator and rv.driverKey and false
-		if creator then
-			if not card.crown then card.crown = T.Crown(card, 22, rv.driverKey) end
-			card.crown:ClearAllPoints()
-			card.crown:SetPoint("CENTER", card.avatar, "TOP", 0, 1)
-			card.crown:Show()
-			if card.vigCrown then card.vigCrown:Hide() end
-		elseif vig then
-			if not card.vigCrown then card.vigCrown = T.Crown(card, 22, rv.driverKey, "gold") end
-			card.vigCrown:ClearAllPoints()
-			card.vigCrown:SetPoint("CENTER", card.avatar, "TOP", 0, 1)
-			card.vigCrown:Show()
-			if card.crown then card.crown:Hide() end
-		else
-			if card.crown then card.crown:Hide() end
-			if card.vigCrown then card.vigCrown:Hide() end
-		end
-		local CM = W.Mod("UI.Rider.Cards")
-		if CM and type(CM.paintVigSurface) == "function" then
-			card.vigOpts = card.vigOpts or {
-				base = "card", fillSub = -2,
-				title = card.name,
-				subs = { card.service, card.dest },
-				price = card.price,
-			}
-			CM.paintVigSurface(card, vig == true, card.vigOpts)
-		end
-		card.avatar:SetVertexColor(T.RGB((creator or vig) and "goldDeep" or "accent"))
+		card.avatar:SetVertexColor(T.RGB("accent"))
 		-- (2.8.2) a guild ride: no fare in the row's small fare slot (the words do not fit it; the toast and the pay card say it)
 		card.price:SetText((crew or (UI.GuildRide and UI.GuildRide(rv))) and ""
 			or (type(rv.raw) == "table" and rv.raw.gifted) and W.L["Gift"] or money(rv.price)) -- (the fare of the card's driver row: it sizes itself)

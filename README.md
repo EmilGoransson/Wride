@@ -11,6 +11,7 @@ It uses the same network, so Wyft and Wuber players can see and book each other.
 
 - No VIG: the signed key, its badge and its place above cheaper drivers are gone.
 - No founder perks: no special characters, crown, tie-break or private directory.
+- No starter list of driver names that are contacted first.
 - No hidden lists: the lists that hid named characters or their summon counts are gone.
 - No "newer Wuber" notices.
 
@@ -18,7 +19,6 @@ It uses the same network, so Wyft and Wuber players can see and book each other.
 
 - Your favourites come first, because you picked them.
 - WUBER HOUR (shown as WYFT HOUR): during that hour, any driver who opts into the price cap is listed first.
-- The starter list of driver names Wuber shipped is still used to find drivers after login.
 
 ## Limits
 

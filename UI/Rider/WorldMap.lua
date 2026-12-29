@@ -1059,7 +1059,7 @@ local function drawDrivers(wm)
 		p:ClearAllPoints()
 		p:SetPoint("CENTER", wm.view, "TOPLEFT", g.x, -g.y)
 		local open = d.state == "open"
-		p.icon:SetVertexColor(T.RGB(d.creator and "gold" or (open and "accent" or "muted"), open and 1 or 0.8))
+		p.icon:SetVertexColor(T.RGB(open and "accent" or "muted", open and 1 or 0.8))
 		p.count:SetText(#g.list > 1 and tostring(#g.list) or "")
 		local lines = {}
 		for _, o in ipairs(g.list) do
@@ -1067,26 +1067,6 @@ local function drawDrivers(wm)
 			lines[#lines + 1] = o.short .. " · " .. money(o.price) .. (o.state == "paused" and W.L[" · paused"] or o.state ~= "open" and W.L[" · busy"] or (wl and (" · " .. wl) or ""))
 		end
 		T.Tip(p, W.Lf("To %s", W.PlaceLabel(d.dest)), table.concat(lines, "\n") .. (open and ("\n" .. W.Lf("Click to book %s.", d.short)) or ("\n" .. W.L["Click to see this driver."])))
-		if d.creator then
-			if not p.crown then p.crown = T.Crown(p, 14, d.key) end
-			if p.crown then
-				p.crown:ClearAllPoints()
-				p.crown:SetPoint("BOTTOM", p.icon, "TOP", 0, -2)
-				p.crown:Show()
-			end
-			if p.vigCrown then p.vigCrown:Hide() end
-		elseif d.vig then
-			if not p.vigCrown then p.vigCrown = T.Crown(p, 14, d.key, "gold") end
-			if p.vigCrown then
-				p.vigCrown:ClearAllPoints()
-				p.vigCrown:SetPoint("BOTTOM", p.icon, "TOP", 0, -2)
-				p.vigCrown:Show()
-			end
-			if p.crown then p.crown:Hide() end
-		else
-			if p.crown then p.crown:Hide() end
-			if p.vigCrown then p.vigCrown:Hide() end
-		end
 		local placed = false
 		if g.rank <= WM.TAGS then
 			if not p.tag then

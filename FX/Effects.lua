@@ -982,7 +982,7 @@ EFFECTS.thanks = adEffect("thanks", 260, AD_VIOLET)
 EFFECTS.thanks_coupon = adEffect("thanks_coupon", 260 * 0.72, AD_VIOLET)
 -- The VIG celebration's light round the crown as it lands at 0.55 s (FX.Moments plays it once; the crown and the words
 -- are its card's, not layers here).
-EFFECTS.vig = {
+EFFECTS.gold_burst = {
 	size = 500, dur = 3.6,
 	layers = {
 		{ kind = "sprite", part = "glow", w = 1.35, col = C.gold, a = 0.50, t0 = 0.05, t1 = 3.4, fin = 0.45, fout = 0.6, pulse = 0.08 },

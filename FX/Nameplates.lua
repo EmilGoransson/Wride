@@ -55,7 +55,7 @@ local FRIENDLY_CVARS = { "nameplateShowFriends", "nameplateShowFriendlyPlayers" 
 local SELF_REF_ZOOM = 12     -- camera distance (yards) at which your own crown is its base size
 
 local byUnit = {}            -- [unit token] = holder
-local free = { crown = {}, vig = {}, badge = {}, pioneer = {}, toprank = {} }
+local free = { crown = {}, badge = {}, pioneer = {}, toprank = {} }
 local count = 0
 
 -- FX.Emblem's hook slot (it loads later and fills it): plate events and the 2 s sweep reach it.
@@ -205,8 +205,6 @@ local function newHolder(kind, badge)
 	local h
 	if kind == "crown" then
 		h = fx.Crown(UIParent, CROWN_SIZE, 0)
-	elseif kind == "vig" then
-		h = fx.Crown(UIParent, CROWN_SIZE, 0, "gold")
 	elseif kind == "pioneer" then
 		local T = W.Theme
 		h = T and type(T.PioneerBadge) == "function" and T.PioneerBadge(UIParent, badge, PIONEER_SIZE, false) or nil
@@ -294,7 +292,7 @@ local function place(h, plate)
 	call(h, "SetScale", 1)
 	local up = plateLift(plate)
 	h.plateUp = up
-	if h.plateKind == "crown" or h.plateKind == "vig" then
+	if h.plateKind == "crown" then
 		h:SetSize(CROWN_SIZE, CROWN_SIZE)
 		h:SetPoint("BOTTOM", plate, "TOP", 0, CROWN_GAP + (mooHere() and MOO_LIFT or 0) + up)
 	elseif h.plateKind == "toprank" then
@@ -326,7 +324,7 @@ local function attach(unit, plate, kind, badge, key)
 		release(h)
 		return nil
 	end
-	if (kind == "crown" or kind == "vig") and h.SetSeed then h:SetSeed(key) end
+	if kind == "crown" and h.SetSeed then h:SetSeed(key) end
 	h.unit, h.plate, h.key, h.badgeId = unit, plate, key, badge
 	h:Show()
 	if h.Refresh then h:Refresh() end
@@ -406,7 +404,7 @@ function P.Sweep()
 				local key = playerKey(unit)
 				local kind, badge = lookFor(key)
 				keep = key == h.key and kind == h.plateKind
-					and (kind == "crown" or kind == "vig" or badge == h.badgeId)
+					and (kind == "crown" or badge == h.badgeId)
 					and not (kind == "toprank" and W.InInstance())
 					and getPlate(unit) == h.plate
 				if keep and kind == "toprank" and h.SetTopRank then
@@ -481,31 +479,17 @@ function P.EnsureSelf()
 		return
 	end
 	local me = W.myKey or W.Me()
-	local isFounder = W.IsCreator(me)
-	local wantKind = isFounder and "founder" or "vig"
-	if selfCrown and selfCrown.selfKind ~= wantKind then
-		selfCrown:Hide()
-		selfCrown = nil
-	end
 	if not selfCrown then
-		selfCrown = W.FX and W.FX.Crown(UIParent, CROWN_SIZE, W.myKey or "me", isFounder and nil or "gold")
+		selfCrown = W.FX and W.FX.Crown(UIParent, CROWN_SIZE, W.myKey or "me")
 		if not selfCrown then return end
 		call(selfCrown, "SetFrameStrata", "BACKGROUND")
 		call(selfCrown, "EnableMouse", false)
 		selfCrown.isSelf = true
-		selfCrown.selfKind = wantKind
 		-- (decisions H) a tooltip that says what the floating crown is. It answers the mouse moving over it only,
 		-- and only where the client can turn clicks off for a frame: a click always goes through to the game world.
 		if type(selfCrown.SetMouseMotionEnabled) == "function" and type(selfCrown.SetMouseClickEnabled) == "function" then
 			call(selfCrown, "SetMouseMotionEnabled", true)
 			call(selfCrown, "SetMouseClickEnabled", false)
-		end
-		if W.Theme and W.Theme.Tip then
-			if isFounder then
-				W.Theme.Tip(selfCrown, W.L["Wyft founder"], W.L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."])
-			else
-				W.Theme.Tip(selfCrown, W.L["VIG"], W.L["Very Important Geezer"])
-			end
 		end
 	end
 	placeSelf()
@@ -635,11 +619,6 @@ end
 local PIN_ICON = "|TInterface\\AddOns\\Wyft\\Media\\pin:14:14|t"
 
 local function lineFor(key)
-	local isVig = false
-	local vigSub = isVig and ("\n" .. W.Theme.Code("amber") .. CROWN_ICON_GOLD .. " " .. W.L["Very Important Geezer"] .. "|r") or ""
-	if W.IsCreator(key) then
-		return CROWN_ICON .. " " .. W.L["Wyft founder"] .. vigSub, 0.976, 0.773, 0.243
-	end
 	-- a Pioneer's line (under the driver's, when he drives)
 	local pioneer = pioneerOf(key)
 	local pio = pioneer and W.Theme.PIONEER[pioneer]
@@ -647,11 +626,7 @@ local function lineFor(key)
 	if not d then
 		if pio then
 			local r, g, b = W.Theme.RGB(pio.colour)
-			return PIN_ICON .. " " .. pio.tip .. vigSub, r, g, b
-		end
-		if isVig then
-			local r, g, b = W.Theme.RGB("amber")
-			return CROWN_ICON_GOLD .. " " .. W.L["Very Important Geezer"], r, g, b
+			return PIN_ICON .. " " .. pio.tip, r, g, b
 		end
 		return nil
 	end
@@ -664,7 +639,6 @@ local function lineFor(key)
 		text = text .. " · " .. W.Lf("to %s", dest)
 	end
 	if pio then text = text .. "\n" .. W.Theme.Code(pio.colour) .. pio.tip .. "|r" end
-	if isVig then text = text .. vigSub end
 	local rode = W.RodeWith(key)
 	if rode == 1 then
 		text = text .. "\n" .. W.L["You rode with them once"] -- Tooltip line (GameTooltip:AddLine)
@@ -1130,7 +1104,7 @@ local function othersWanted() return not (W.db and W.db.ballerOthers == false) e
 local function markTop(key)
 	if not key or not wanted() then return 0 end
 	local kind = lookFor(key)
-	if kind == "crown" or kind == "vig" then return CROWN_GAP + (mooHere() and MOO_LIFT or 0) + CROWN_SIZE end
+	if kind == "crown" then return CROWN_GAP + (mooHere() and MOO_LIFT or 0) + CROWN_SIZE end
 	if kind == "pioneer" then return BADGE_GAP + PIONEER_SIZE end
 	if kind == "toprank" then return BADGE_GAP + BADGE_SIZE end
 	if kind then return BADGE_GAP + BADGE_SIZE end

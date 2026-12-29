@@ -183,8 +183,6 @@ end
 
 -- Two drivers alike: a VIG, then the founder as everywhere, then this player's own steady number (W.TieRank).
 local function tieBefore(a, b)
-	local ca, cb = a.creator == true and not even[a], b.creator == true and not even[b]
-	if ca ~= cb then return ca end
 	local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
 	if ta ~= tb then return ta < tb end
 	return tostring(a.key) < tostring(b.key)
@@ -584,7 +582,6 @@ function DL.PlaceSummary()
 				status = "open",
 				pressure = 0,
 				_prices = {},
-				_vig = false,
 			}
 			byKey[lk] = e
 			list[#list + 1] = e
@@ -701,7 +698,6 @@ function DL.PlaceSummary()
 		if da ~= db then return da > db end
 		local na, nb = a.bountyNewest or huge, b.bountyNewest or huge
 		if na ~= nb then return na < nb end
-		if a._vig ~= b._vig then return a._vig end
 		if a.drivers ~= b.drivers then return a.drivers < b.drivers end
 		return a.place < b.place
 	end)
@@ -709,7 +705,6 @@ function DL.PlaceSummary()
 	-- Strip internal scratch fields before exposing
 	for _, e in ipairs(list) do
 		e._prices, e._told = nil, nil
-		e._vig = nil
 	end
 
 	summaryCache = list

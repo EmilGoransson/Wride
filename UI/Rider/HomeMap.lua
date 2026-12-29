@@ -205,10 +205,8 @@ local function mapPin(m, i)
 		if not d then return end
 		-- (design 4) Wuber's own tip card (T.TipShow); the words are as they were
 		local lines = {}
-		if d.creator then lines[#lines + 1] = { W.L["Wyft founder"], "gold" } end
 		local look = T.PioneerLook(d.key) -- the shipped list only
 		if look then lines[#lines + 1] = { T.PioneerTip(d.key, look) or T.PIONEER[look].tip, T.PIONEER[look].colour } end
-		if d.vig then lines[#lines + 1] = { W.L["Very Important Geezer"], "amber" } end
 		lines[#lines + 1] = W.Lf("%s · to %s", d.who or d.name, W.PlaceLabel(d.dest))
 		lines[#lines + 1] = { money(d.price), "gold" }
 		lines[#lines + 1] = { d.state == "open" and W.L["Click to request"] or W.L["Click to see this driver"], "glow" }
@@ -515,30 +513,15 @@ local function updateMap(m, list)
 				local colour = d.state == "open" and "accent" or (d.state == "busy" and "amber" or "off")
 				p.dot:SetVertexColor(T.RGB(colour))
 				local glow = prominence(d, list)
-				local size = d.creator and 30 or 22
+				local size = 22
 				p:SetSize(size, size)
 				p.ring:SetSize(size - 2, size - 2)
 				p.dot:SetSize(size - 8, size - 8)
-				p.ring:SetVertexColor(T.RGB(d.creator and "gold" or "white"))
+				p.ring:SetVertexColor(T.RGB("white"))
 				p.halo:SetSize(size * 2.4, size * 2.4)
-				p.halo:SetVertexColor(T.RGB(d.creator and "gold" or "magenta", d.creator and 0.9 or glow * 0.8))
-				if d.creator then
-					if not p.crown then p.crown = T.Crown(p, 18, d.key) end
-					p.crown:ClearAllPoints()
-					p.crown:SetPoint("BOTTOM", p, "TOP", 0, -4)
-					p.crown:Show()
-					if p.vigCrown then p.vigCrown:Hide() end
-				elseif d.vig then
-					if not p.vigCrown then p.vigCrown = T.Crown(p, 18, d.key, "gold") end
-					p.vigCrown:ClearAllPoints()
-					p.vigCrown:SetPoint("BOTTOM", p, "TOP", 0, -4)
-					p.vigCrown:Show()
-					if p.crown then p.crown:Hide() end
-				else
-					if p.crown then p.crown:Hide() end
-					if p.vigCrown then p.vigCrown:Hide() end
-				end
-				p:SetFrameLevel((N(m.dots:GetFrameLevel()) or 0) + (d.creator and 5 or 1))
+				p.halo:SetVertexColor(T.RGB("magenta", glow * 0.8))
+				if p.crown then p.crown:Hide() end
+				p:SetFrameLevel((N(m.dots:GetFrameLevel()) or 0) + 1)
 				if d.state == "open" then
 					if not p.pulse.running then p.pulse:Start() end
 				elseif p.pulse.running then
