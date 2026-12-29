@@ -3,11 +3,11 @@
 ## Notes: A fork of Wuber with no paid or privileged ranking. Call a summon like a ride: see which Warlocks are online, where they are and their price, and request one with a click. Warlocks can drive too.
 ## Author: tidewarden (Wyft), based on Wuber by Anita Lift
 ## X-License: GPL-3.0-only
-## Version: 1.0.1
+## Version: 1.0.2
 ## X-Curse-Project-ID: 1917434
 ## IconTexture: Interface\AddOns\Wyft\Media\icon
 ## SavedVariables: WyftDB
-## OptionalDeps: OpenMap
+## OptionalDeps: OpenMap, Wuber
 ## Category: Transportation
 ## X-Category: Transportation
 
@@ -33,6 +33,7 @@ Core\FlightPaths.lua
 Core\FlightTimes.lua
 Core\FlightKnown.lua
 Core\Wrapped.lua
+Core\Import.lua
 Net\Base.lua
 Net\Channels.lua
 Net\FindLog.lua

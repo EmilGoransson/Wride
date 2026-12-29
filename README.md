@@ -24,3 +24,7 @@ It uses the same network, so Wyft and Wuber players can see and book each other.
 
 - Players still on Wuber see Wuber's ranking.
 - Chat lines tagged `[Wuber]` keep that tag so both addons recognise them.
+
+## Coming from Wuber
+
+Log in once with both Wuber and Wyft enabled. Wyft copies your achievements, ride history, favourites and driver stats. Then disable Wuber yourself.

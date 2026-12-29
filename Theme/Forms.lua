@@ -1581,7 +1581,15 @@ function T.ParaFit(fs, lines, heightOf)
 		return h
 	end
 	local hgt = hold(lines)
-	if Try(fs, "IsTruncated") ~= true then return lines, hgt end
+	if Try(fs, "IsTruncated") ~= true then
+		-- the line cap above lets one line more than reserved be drawn without counting as cut
+		local drawn = tonumber(Try(fs, "GetNumLines"))
+		if drawn and drawn > lines then
+			lines = math.floor(drawn)
+			return lines, hold(lines)
+		end
+		return lines, hgt
+	end
 	local cap = math.max(FIT.grow, math.ceil(lines / 2))
 	Try(fs, "SetMaxLines", 0)
 	fs:SetHeight(FIT.tall)

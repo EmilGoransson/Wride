@@ -1429,8 +1429,8 @@ local function paintWelcome(v)
 	local w = lock and WELCOME.lock or WELCOME.other
 	local vh = math.floor(N(v:GetHeight()) or 0)
 	local skipShown = (not lock) or adv
-	if v.paintedFor == lock and v.paintedNudge == nudge and v.paintedH == vh and v.paintedSkip == skipShown then return end
-	v.paintedFor, v.paintedNudge, v.paintedH, v.paintedSkip = lock, nudge, vh, skipShown
+	if v.paintedFor == lock and v.paintedNudge == nudge and v.paintedH == vh and v.paintedSkip == skipShown and v.paintedText == T.textEpoch then return end
+	v.paintedFor, v.paintedNudge, v.paintedH, v.paintedSkip, v.paintedText = lock, nudge, vh, skipShown, T.textEpoch
 	-- (2.8.2) the words, then the What you need card, stop above the main button and its link. The real logo always
 	-- stays whole: where a language's longer lines would reach the button (German, French), the gaps between the
 	-- lines and in the card close up first, with the logo at its full 88; only a window too short even for that

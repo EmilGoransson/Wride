@@ -1692,7 +1692,7 @@ local function buildHome(body)
 				end
 			end
 			local plain = up ~= nil or seenBlockOn or (e.moreOpen == true)
-			local plainTop = (seenBlockOn or e.moreOpen == true) and 6 or (s.emptyUnder and 15 or 19)
+			local plainTop = (seenBlockOn or e.moreOpen == true) and 14 or (s.emptyUnder and 15 or 19)
 			local mapHintOn = s.hintOn == true and bplace == nil and not own
 			local bb = e.bounty
 			bb.place = bplace
@@ -1738,8 +1738,8 @@ local function buildHome(body)
 			if bplace and wp then e.watch:SetPoint("TOP", e.title, "BOTTOM", 0, -8); e.sub:SetPoint("TOP", e.watch, "BOTTOM", 0, -8); bb:SetPoint("TOP", e.sub, "BOTTOM", 0, -8)
 			elseif seenBlockOn then
 				e.seenBlock:ClearAllPoints()
-				if showSub then e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.seenBlock:SetPoint("TOP", e.sub, "BOTTOM", 0, -2) else e.seenBlock:SetPoint("TOP", e.title, "BOTTOM", 0, -2) end
-				e.watch:SetPoint("TOP", e.seenBlock, "BOTTOM", 0, -5); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
+				if showSub then e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.seenBlock:SetPoint("TOP", e.sub, "BOTTOM", 0, -8) else e.seenBlock:SetPoint("TOP", e.title, "BOTTOM", 0, -10) end
+				e.watch:SetPoint("TOP", e.seenBlock, "BOTTOM", 0, -10); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
 			else e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.watch:SetPoint("TOP", e.sub, "BOTTOM", 0, -12); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74) end
 			if mainEmpty then
 				e.more:ClearAllPoints(); e.more:SetPoint("TOP", e.watch, "BOTTOM", 0, seenBlockOn and -4 or -6)
