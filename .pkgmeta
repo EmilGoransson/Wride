@@ -1,0 +1,4 @@
+package-as: Wyft
+ignore:
+  - README.md
+  - tools
