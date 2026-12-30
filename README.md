@@ -10,6 +10,23 @@ It uses the same network as Wyft and [Wuber](https://www.curseforge.com/wow/addo
 | <img src="docs/ride.png" width="340" alt="The Ride tab: a search box and a list of Warlocks, each with a place, a price and a Request button"> | <img src="docs/map.png" width="340" alt="The Map tab: Kalimdor and the Eastern Kingdoms side by side, with a pin for every Warlock"> |
 | Every Warlock with their place and price | Where they are, on both continents |
 
+## How it differs from Wuber
+
+Wyft Light is a lightweight Wuber: it clears away the clutter and keeps the part that works like Uber. Find a Warlock, request a ride, follow it and pay.
+
+- **A clean world map.** Nothing is added to the game's own map. The Warlocks are on a Map tab in Wyft Light's window instead.
+- **One small window** in a still, dark glass style, with no animations. The minimap button can be hidden.
+- **No extras.** Flight comparison, tips, weekly recap, Wrapped, trips and earnings pages, badges, nameplate effects, themes, food delivery (Eats) and Stowaways are gone.
+- **No VIG or founder perks.** No VIG badge or place above cheaper drivers, no special founder characters, no starter list of drivers contacted first, and no hidden lists of names.
+- **No "newer Wuber" notices.**
+
+It also adds two things that help you choose:
+
+- A numbered pin where several Warlocks stand together. Click it to compare them all, with the cheapest free one marked.
+- The reason a Warlock can't take you right now: busy, paused, riders waiting or a full group.
+
+The perks and notices were already removed in Wyft, which Wyft Light is built on.
+
 ## Install
 
 1. Download the `WyftLight` zip from [Releases](https://github.com/EmilGoransson/Wyft-Light/releases/latest).
@@ -32,23 +49,6 @@ Type `/wyft` or click the minimap button. `/wyft <place>` searches for a place. 
 - **Settings**: window size, glass, sounds, minimap button, price limit and automatic whispers.
 
 When your driver opens a trade, Wyft Light shows what to pay. It never puts gold in a trade and never accepts one: you do that yourself.
-
-## What Wyft Light adds to Wyft
-
-- One small window in a still, dark glass style, with no animations.
-- A Map tab in that window. Nothing is added to the game's own map or minimap, apart from the minimap button, which you can hide.
-- A numbered pin where several Warlocks stand together. Click it to compare them all, with the cheapest free one marked.
-- The reason a Warlock can't take you right now: busy, paused, riders waiting or a full group.
-
-To stay small, it leaves out much of Wyft's old interface: pins on the game's own maps, flight comparison, tips, weekly recap, Wrapped, trips and earnings pages, badges, nameplate effects, themes, Wyft Eats and Stowaways.
-
-## What Wyft had already changed from Wuber
-
-- No VIG: the signed key, its badge and its place above cheaper drivers are gone.
-- No founder perks: no special characters, crown, tie-break or private directory.
-- No starter list of driver names that are contacted first.
-- No hidden lists: the lists that hid named characters or their summon counts are gone.
-- No "newer Wuber" notices.
 
 ## Good to know
 
