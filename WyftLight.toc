@@ -1,9 +1,9 @@
 ## Interface: 16001
-## Title: Wyft Light
+## Title: Wuber Light
 ## Notes: A small, glass-style fork of Wyft. Call a summon like a ride: see which Warlocks are online, where they are and their price, and request one with a click. Warlocks can drive too.
 ## Author: EmilGoransson, based on Wyft by tidewarden and Wuber by Anita Lift
 ## X-License: GPL-3.0-only
-## Version: 1.1.2
+## Version: 1.1.3
 ## IconTexture: Interface\AddOns\WyftLight\Media\icon
 ## SavedVariables: WyftLightDB
 ## OptionalDeps: OpenMap, Wuber

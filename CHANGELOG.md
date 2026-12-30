@@ -2,6 +2,12 @@
 
 Each version's part of this file becomes the text of its release on GitHub.
 
+## 1.1.3
+
+**Changed**
+- Wyft Light is now called Wuber Light. The `WyftLight` folder, your settings and `/wyft` stay the same, so you can update as usual
+- It is still an independent fork, not made or endorsed by the authors of Wuber or Wyft
+
 ## 1.1.2
 
 **New**

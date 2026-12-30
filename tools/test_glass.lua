@@ -120,7 +120,7 @@ UI.DangerOf = function(d) if d and d.name == "Risky" then return 2, 120 end retu
 eq("slash: /wyft opens the window", (SlashCmdList.WYFT("") or UI.IsShown()), true)
 SlashCmdList.WYFT("")
 eq("slash: and closes it", UI.IsShown(), false)
-ok("keys: the names of both bindings are set", BINDING_NAME_WUBER_TOGGLE and _G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] and BINDING_HEADER_WUBER == "Wyft Light")
+ok("keys: the names of both bindings are set", BINDING_NAME_WUBER_TOGGLE and _G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] and BINDING_HEADER_WUBER == "Wuber Light")
 UI.Toggle(true) redraw()
 eq("list: cheapest free Warlock first, busy last", names(), "Gratis, Cheap, Risky, Dear, Busy")
 local r = rows()

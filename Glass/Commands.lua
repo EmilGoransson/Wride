@@ -165,7 +165,7 @@ if not W.GamepadUI() then
 	SLASH_WYFT1 = "/wyft"
 	SLASH_WYFT2 = "/ride"
 end
-BINDING_HEADER_WUBER = "Wyft Light"
+BINDING_HEADER_WUBER = "Wuber Light"
 W.LWords(function() -- (the game reads these two globals: set again when the language changes)
 	BINDING_NAME_WUBER_TOGGLE = W.L["Open or close Wyft"]
 	_G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = W.L["Key for the big button"]
