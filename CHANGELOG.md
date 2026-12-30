@@ -2,6 +2,14 @@
 
 Each version's part of this file becomes the text of its release on GitHub.
 
+## 1.1.3
+
+**New**
+- A round refresh button beside the close button, at the same place on every tab. It asks every Warlock for their place, price and state
+
+**Fixes**
+- The cross of the close button, and the - and + in Settings, sit in the middle
+
 ## 1.1.2
 
 **Changed**
