@@ -240,6 +240,48 @@ TradeFrame:Show() M.fire("TRADE_SHOW") M.run(1)
 clean("trade")
 TradeFrame:Hide() M.fire("TRADE_CLOSED") M.units = {} W.ride = nil redraw("RIDE")
 
+-- the driver opens the trade while the window is shut (the game shuts it on a loading screen, for one), at any step from the group on
+do
+	local function strip() -- the words under the trade window
+		for _, k in ipairs(TradeFrame.kids) do if k.text and type(k.text) == "table" and M.visible(k) then return k.text:GetText() end end
+	end
+	local function trade(state, who, o)
+		UI.Toggle(false)
+		ride(state, o)
+		UI.Toggle(false)
+		M.units = { npc = { name = who }, NPC = { name = who } }
+		TradeFrame:Show() M.fire("TRADE_SHOW") M.run(1)
+		return strip() or ""
+	end
+	local function over() TradeFrame:Hide() M.fire("TRADE_CLOSED") M.units = {} W.ride = nil redraw("RIDE") end
+	for n, state in ipairs({ "ingroup", "summoning", "portal", "arrived", "paying" }) do
+		local early = n <= 3
+		local said = trade(state, "Cheap", { id = "t" .. n })
+		ok("pay (" .. state .. "): the sum stands under the driver's trade", said:find("50 in silver", 1, true), said)
+		ok("pay (" .. state .. "): ... and that you pay on arrival, only until then", (said:find("once you've arrived", 1, true) ~= nil) == early, said)
+		ok("pay (" .. state .. "): the window opens again, on the ride, with the price", UI.IsShown() and ui.tab == "Ride" and (shows("50s") or button("Pay 50s")))
+		over()
+		ok("pay (" .. state .. "): the strip goes with the trade", not strip())
+	end
+	for n, state in ipairs({ "requesting", "accepted", "invited" }) do
+		ok("pay (" .. state .. "): nothing is asked before you are in the group", trade(state, "Cheap", { id = "u" .. n }) == "" and not UI.IsShown())
+		over()
+	end
+	local said = trade("summoning", "Stranger", { id = "v" })
+	ok("pay: a stranger's trade names no sum and opens nothing", not said:find("50 in silver", 1, true) and not UI.IsShown(), said)
+	over()
+	ok("pay: a free ride asks for nothing", trade("summoning", "Cheap", { id = "w", price = 0 }) == "" and not UI.IsShown())
+	over()
+	M.combat(true)
+	said = trade("summoning", "Cheap", { id = "x" })
+	ok("pay: in a fight the sum shows, the window waits", said:find("50 in silver", 1, true) and not UI.IsShown(), said)
+	M.combat(false) M.run(2)
+	ok("pay: ... and opens after it", UI.IsShown())
+	over()
+	UI.Toggle(true) UI.SelectTab("Ride") M.run(1)
+	clean("pay")
+end
+
 ---------------------------------------------------------------------------
 -- Settings
 ---------------------------------------------------------------------------

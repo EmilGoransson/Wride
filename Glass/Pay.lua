@@ -81,11 +81,14 @@ local function tradeOpen()
 end
 UI.TradeOpen = tradeOpen
 
--- the ride whose fare is due now, or nil
+-- The ride whose fare is due now, or nil; and whether it is early: the driver's (or crew's) trade is open before the arrival is
+-- known here. Net.Rides counts such a trade as the fare from the group on, so its sum is told too.
 local function dueRide()
 	local rv = S.RideView()
-	if not rv or not (rv.state == "arrived" or rv.state == "paying") or rv.raw.paid then return nil end
-	if (rv.price or 0) > 0 or raincheck(rv) or guildTip(rv.raw) > 0 then return rv end
+	if not rv or rv.raw.paid then return nil end
+	local landed = rv.state == "arrived" or rv.state == "paying"
+	if not landed and not (S.RideActive(rv) and rv.rank >= S.RANK.ingroup and tradeOpen() and UI.TradePartnerOK(rv) == true) then return nil end
+	if (rv.price or 0) > 0 or raincheck(rv) or guildTip(rv.raw) > 0 then return rv, not landed end
 	return nil
 end
 
@@ -120,7 +123,8 @@ end
 
 local function showStrip()
 	if not tradeOpen() then return end
-	local rv, view = dueRide(), S.RideView()
+	local rv, early = dueRide()
+	local view = S.RideView()
 	local ok, partner = UI.TradePartnerOK(rv or view)
 	-- (a ride that ended unpaid under the open trade: its fare is still owed, so a warning that is up stays)
 	local owed = strip and strip:IsShown() and strip.warn and view and view.state == "done" and (view.price or 0) > 0 and not view.raw.paid
@@ -147,6 +151,7 @@ local function showStrip()
 	local words
 	if total <= 0 and rain then words = rain
 	else words = (rv.payto and (W.Lf("Pay %s", rv.payto) .. ". ") or "") .. (rain and (rain .. ". ") or "") .. W.FareSteps(total) end
+	if early and total > 0 then words = words .. " " .. W.L["Pay once you've arrived."] end
 	drawStrip(W.Lf("Wyft: %s", words))
 end
 
