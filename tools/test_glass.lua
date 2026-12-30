@@ -320,5 +320,18 @@ for _, l in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zh
 	clean(l)
 end
 
+-- words set before the game has loaded their font are drawn blank until they are set again
+start("WARLOCK")
+M.run(20)
+UI.Toggle(true)
+for _, b in pairs(WuberFrame.tabs) do b.label.text = "" end
+WuberFrame.close.label.text = ""
+M.run(5)
+eq("late font: the Ride tab has its word", WuberFrame.tabs.Ride.label:GetText(), "Ride")
+eq("late font: the Drive tab has its word", WuberFrame.tabs.Drive.label:GetText(), "Drive")
+eq("late font: the Settings tab has its word", WuberFrame.tabs.Settings.label:GetText(), "Settings")
+ok("late font: the close button has its cross", WuberFrame.close.label:GetText() ~= "")
+clean("late font")
+
 print(failed == 0 and "all passed" or failed .. " failed")
 os.exit(failed == 0 and 0 or 1)

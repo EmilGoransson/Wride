@@ -1,6 +1,6 @@
 -- Module: Glass.Theme
 -- Purpose: the one look: colours, fonts, text and the still glass surface (fill, sheen, rim). No animation, no OnUpdate.
--- API: W.Theme (T): T.SIZE, T.C, T.RGB, T.Code, T.SetFont, T.Text, T.Fit, T.WorldText, T.Surface, T.Glass, T.ApplyGlass,
+-- API: W.Theme (T): T.SIZE, T.C, T.RGB, T.Code, T.SetFont, T.Text, T.Fit, T.Redraw, T.RedrawSoon, T.WorldText, T.Surface, T.Glass, T.ApplyGlass,
 --   T.ScreenShare, T.Tip, T.TipShow, T.TipHide
 -- Textures: Media/glass (drawn by tools/make_glass.lua), 64 x 64 with a 16 corner, cut in nine.
 local _, W = ...
@@ -86,6 +86,8 @@ local function setText(fs, text)
 	fit(fs)
 end
 
+local texts = setmetatable({}, { __mode = "k" }) -- every font string made here, for T.Redraw
+
 -- T.Text(parent, size, colour, justify, weight): a font string whose SetText picks a font that has the letters
 function T.Text(parent, size, colour, justify, weight, layer)
 	local fs = parent:CreateFontString(nil, layer or "OVERLAY")
@@ -94,6 +96,7 @@ function T.Text(parent, size, colour, justify, weight, layer)
 	fs.SetText = setText
 	fs:SetJustifyH(justify or "LEFT")
 	fs:SetTextColor(T.RGB(colour or "white"))
+	texts[fs] = true
 	return fs
 end
 
@@ -105,6 +108,32 @@ function T.Fit(fs, room, min)
 	fit(fs)
 	return fs
 end
+
+-- The game loads a font file on its first use. Words set before it is there are drawn blank, and stay so until they are
+-- set again: so every text is set again shortly after login and after the window opens.
+function T.Redraw()
+	for fs in pairs(texts) do
+		local text = fs.glassText
+		if text and text ~= "" then
+			fs.glassFont = nil -- (the font is given again too)
+			T.SetFont(fs, fs.glassPx, fs.glassWeight)
+			fs.glassSet(fs, "")
+			fs.glassSet(fs, text)
+			fit(fs)
+		end
+	end
+end
+function T.RedrawSoon()
+	for _, wait in ipairs({ 0, 0.5, 2 }) do W.After(wait, T.Redraw) end
+end
+-- each weight is asked for at login, so it is there before the window first opens
+W.OnLogin(function()
+	local f = CreateFrame("Frame", nil, UIParent)
+	f:Hide()
+	for weight in pairs(INTER) do T.Text(f, "body", "white", "LEFT", weight):SetText("Wyft") end
+	T.RedrawSoon()
+	W.After(10, T.Redraw)
+end)
 
 -- for words drawn over the game world: a soft shadow
 function T.WorldText(fs)

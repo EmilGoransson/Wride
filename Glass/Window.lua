@@ -235,6 +235,7 @@ function UI.Toggle(show)
 	win:Show()
 	besideButton()
 	UI.RefreshNow()
+	if ui.opens <= 3 then T.RedrawSoon() end -- (its first words may be older than their font)
 	W.Fire("WINDOW_SHOWN", true)
 end
 
