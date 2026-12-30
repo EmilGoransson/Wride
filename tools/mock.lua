@@ -327,7 +327,7 @@ end
 -- client tables. opts: getxy (a position answers GetXY only, no x and y fields), noart, noworld (no world positions), nokids, noat
 M.maps = {
 	[947] = { "Azeroth", 1, 946 }, [1414] = { "Kalimdor", 2, 947, 1, 17066.6, -19733.2, 12799.9, -11733.3 },
-	[1415] = { "Eastern Kingdoms", 2, 947, 0, 18171.97, -22569.2, 11176.3, -15973.3 },
+	[1415] = { "Eastern Kingdoms", 2, 947, 0, 16000, -19199.9, 7466.6, -15999.9 },
 	[1454] = { "Orgrimmar", 3, 1414, 1, -3680.6, -5083.2, 2273.9, 1338.5 }, [1411] = { "Durotar", 3, 1414, 1, -1962.5, -7250, 1808.3, -1716.7 },
 	[1413] = { "The Barrens", 3, 1414, 1, 2622.9, -7510.4, 1612.5, -5143.8 }, [1446] = { "Tanaris", 3, 1414, 1, -218.75, -7118.75, -5875, -10475 },
 	[1434] = { "Stranglethorn Vale", 3, 1415, 0, 2220.8, -4160.4, 1168.75, -3085.4 },
@@ -406,12 +406,23 @@ function M.combat(on)
 end
 -- a mouse click on whatever is on top at a frame's middle, as the game sends it. -> the frame that took it
 local ORDER = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+local function clipped(f, x, y) -- (what a scroll frame cuts off takes no click)
+	f = f.parent
+	while f do
+		if f.child then
+			local l, b, w, h = rect(f)
+			if not l or x < l or x > l + w or y < b or y > b + h then return true end
+		end
+		f = f.parent
+	end
+	return false
+end
 function M.top(x, y)
 	local best, rank
 	for _, f in ipairs(M.frames) do
 		if (f.kind == "Button" or f.kind == "EditBox") and visible(f) then
 			local l, b, w, h = rect(f)
-			if l and x > l and x < l + w and y > b and y < b + h then
+			if l and x > l and x < l + w and y > b and y < b + h and not clipped(f, x, y) then
 				local r = ORDER[f:GetFrameStrata()] * 100000 + f.level
 				if not rank or r >= rank then best, rank = f, r end
 			end

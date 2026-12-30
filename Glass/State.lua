@@ -12,7 +12,8 @@ W.UI = UI
 UI.PHONE = { bezel = 0, status = 0, home = 0 }
 
 -- tab: "Ride" | "Map" | "Drive" | "Settings"; filter: { place?, text }; dismissed / toasted: by ride id; opens: how often the window opened;
--- mapPath, mapPick: the zones open on the Map tab, and the key of the driver on its card
+-- mapPath, mapPick: the zones open on the Map tab, and the key of the driver on its card; mapSpot: the pin whose list is open instead
+--   { keys (who stood there), x, y (on the full-size map), fresh (just clicked) }
 local ui = { tab = "Ride", screen = "home", dismissed = {}, toasted = {}, opens = 0 }
 UI.state = ui
 Mod.ui = ui

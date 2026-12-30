@@ -23,8 +23,9 @@ It uses the same network, so Wyft Light, Wyft and Wuber players can see and book
 
 ## The window
 
-- **Ride**: a search box and one row for each Warlock, the cheapest free one first. Your ride takes the list's place while it is on.
+- **Ride**: a search box and one row for each Warlock, the cheapest free one first. One who can't take you now says why: busy, paused, riders waiting or a full group. Your ride takes the list's place while it is on.
 - **Map**: both continents with a pin for every Warlock. Click a zone to open it, right-click to go back, click a pin for its Warlock and Request.
+  Where several stand together, the pin shows how many and a click lists them all, with the cheapest free one marked. Click it again, or beside it, to close the list.
   Nothing is added to the game's own map or the minimap.
 - **Drive** (Warlocks and their crews): open or close, your place and price, the advert, your crew, the riders and the big summon button.
 - **Settings**: window size, glass, sounds, minimap button, price limit, automatic whispers.

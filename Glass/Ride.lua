@@ -1,7 +1,7 @@
 -- Module: Glass.Ride
 -- Purpose: the Ride tab. A search box and one row for each Warlock (name, place, price, Request), the cheapest free one on top;
 --   while a ride or a booking is on, that ride instead: the driver, the step, the price and one main button.
--- API: UI.SetSearch; from this module: Match (tools/test_glass.lua); NewRow, DrawRow, Tip (Glass.Map: a Warlock looks the same there)
+-- API: UI.SetSearch; from this module: Match (tools/test_glass.lua); NewRow, DrawRow, LOW, Tip (Glass.Map: a Warlock looks the same there)
 -- From: Wuber's UI/Rider (Cards: the search; Ride, Done: the words of each step)
 local _, W = ...
 local Mod = W.Module("Glass.Ride", { "Glass.Window", "Glass.Secure", "Glass.Pay", "Glass.Notice" })
@@ -69,24 +69,47 @@ end
 ---------------------------------------------------------------------------
 
 local ROW, GAP, SEARCH = 56, 6, 42
+local LOW = 44 -- the low row of the Map tab's list
+Mod.LOW = LOW
 local VIEW = math.floor((BODY - SEARCH - 8) / (ROW + GAP)) * (ROW + GAP)
+
+-- a driver without a title of their own has their name there
+local function titled(d)
+	local key = W.Key(d.raw.service)
+	return d.service ~= "" and d.service ~= d.who and not (key and (key == d.key or key == W.Key(d.name)))
+end
+
+-- Why a driver can't take the player now, in a word or two, and its colour; nil: they can (as W.FreeStanding, which the order and the
+-- Cheapest mark go by)
+local function reasonOf(d)
+	if d.state == "busy" then return W.L["Busy"], "red" end
+	if d.state ~= "open" then return W.L["Paused"], "muted" end
+	local why, n = W.DriverList.WhyNotFree(d.raw)
+	if why == "waiting" then return W.Lf("%d waiting", n), "amber" end
+	if why then return W.L["Group full"], "amber" end
+	return nil
+end
 
 -- what there is to know of a driver, as a tip on owner; lines: said first
 function Mod.Tip(owner, d, lines)
 	lines = lines or {}
-	if d.service ~= "" then lines[#lines + 1] = { d.service, "white" } end
+	if titled(d) then lines[#lines + 1] = { d.service, "white" } end
 	local level, secs = UI.DangerOf(d)
 	local head, body = UI.DangerLine(level, secs, d.short)
 	if head then lines[#lines + 1] = { head .. ". " .. body, "red" } end
 	if d.state == "busy" and d.onCall then lines[#lines + 1] = W.L["Busy · crew on call: a short extra wait"]
-	elseif d.state == "busy" and (d.queue or 0) > 0 then lines[#lines + 1] = W.Lf("Busy · %s waiting", d.queue) end
+	elseif d.state == "busy" and (d.queue or 0) > 0 then lines[#lines + 1] = W.Lf("Busy · %s waiting", d.queue)
+	elseif reasonOf(d) then lines[#lines + 1] = { reasonOf(d) } end
 	if d.heard and now() - d.heard > 130 then lines[#lines + 1] = W.Lf("heard %s", W.Ago(now() - d.heard)) end
 	T.TipShow(owner, d.who, lines, "ANCHOR_RIGHT")
 end
 local function rowTip(row) if row.driver then Mod.Tip(row, row.driver) end end
 
-local function newRow(body)
-	local r = G.Box(body, INNER, ROW)
+-- low: the Map tab's row, with room for the Cheapest mark beside the name
+local STATE = 92 -- the most room of the reason a Warlock can't take the player
+local function newRow(body, low)
+	local r = G.Box(body, INNER, low and LOW or ROW)
+	r.low = low
 	r.name = T.Text(r, "body", "white", "LEFT", "medium")
 	r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -10)
 	T.Fit(r.name, 170)
@@ -104,9 +127,18 @@ local function newRow(body)
 	T.Fit(r.price, 66)
 	r.state = T.Text(r, "caption", "red", "RIGHT", "medium")
 	r.state:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -104, 10)
-	T.Fit(r.state, 66)
-	r.request = G.Button(r, 86, 34, "main", W.L["Request"])
-	r.request:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+	T.Fit(r.state, STATE)
+	r.request = G.Button(r, low and 74 or 86, low and 30 or 34, "main", W.L["Request"])
+	r.request:SetPoint("RIGHT", r, "RIGHT", low and -8 or -10, 0)
+	if low then
+		r.state:SetJustifyH("LEFT")
+		r.cheap = CreateFrame("Frame", nil, r)
+		r.cheap:SetSize(60, 16)
+		T.Surface(r.cheap, "accent", 0.92, 8, true)
+		r.cheap.text = T.Text(r.cheap, "caption", "ink", "CENTER", "bold")
+		r.cheap.text:SetPoint("CENTER")
+		r.cheap.text:SetText(W.L["Cheapest"])
+	end
 	G.Script(r.request, "OnClick", Sec.RequestClick)
 	Sec.HookRequest(r.request)
 	r:EnableMouse(true)
@@ -115,30 +147,70 @@ local function newRow(body)
 	return r
 end
 
+local function widthOf(fs, most) return math.min(most, math.ceil(W.Num(fs:GetStringWidth()) or most)) end
+
 local function lay(r, danger, state)
-	r.danger:SetShown(danger)
-	r.place:ClearAllPoints()
-	r.place:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 12 + (danger and r.dangerWide + 6 or 0), 10)
-	T.Fit(r.place, 170 - (danger and r.dangerWide + 6 or 0))
 	r.price:ClearAllPoints()
 	r.price:SetPoint("RIGHT", r, "RIGHT", -104, state and 8 or 0)
 	r.state:SetShown(state ~= nil)
 	r.state:SetText(state)
+	local x = 12 + (danger and r.dangerWide + 6 or 0)
+	r.danger:SetShown(danger)
+	r.place:ClearAllPoints()
+	r.place:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x, 10)
+	T.Fit(r.place, math.min(182, INNER - 104 - (state and widthOf(r.state, STATE) + 8 or 0)) - x) -- (the state is on the same line)
 end
 
-local function drawPrice(r, copper, words)
+-- The low row: the Cheapest mark or the state stands beside the name; Danger, and the place where it is told, under it.
+local function layLow(r, danger, state, cheapest, place)
+	local y = (danger or place) and 9 or 0
+	r.danger:SetShown(danger)
+	r.danger:ClearAllPoints()
+	r.danger:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 12, 5)
+	local x = 12 + (danger and r.dangerWide + 6 or 0)
+	r.place:SetShown(place)
+	r.place:ClearAllPoints()
+	r.place:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x, 6)
+	T.Fit(r.place, 182 - x)
+	r.price:ClearAllPoints()
+	r.price:SetPoint("RIGHT", r, "RIGHT", -90, 0)
+
+	local mark, wide = nil, 0
+	r.state:SetShown(state ~= nil)
+	r.state:SetText(state)
+	r.cheap:SetShown(cheapest)
+	if cheapest then
+		mark, wide = r.cheap, widthOf(r.cheap.text, 84) + 14
+		mark:SetWidth(wide)
+	elseif state then mark, wide = r.state, widthOf(r.state, STATE) end
+	local room = INNER - 90 - widthOf(r.price, 66) - 8 - 12 - (mark and wide + 8 or 0)
+	T.Fit(r.name, room)
+	r.name:ClearAllPoints()
+	r.name:SetPoint("LEFT", r, "LEFT", 12, y)
+	if mark then
+		mark:ClearAllPoints()
+		mark:SetPoint("LEFT", r, "LEFT", 12 + widthOf(r.name, room) + 8, y)
+	end
+	r.surface:SetColor(cheapest and "accent" or "white", cheapest and 0.16 or 0.06)
+	r.surface.rim:SetColor(cheapest and "accent" or "white", cheapest and 1 or 0.22)
+end
+
+-- dim: nobody can have that price now
+local function drawPrice(r, copper, words, dim)
 	r.price:SetText(words or money(copper))
-	r.price:SetTextColor(T.RGB(copper <= 0 and "accent" or "white"))
+	r.price:SetTextColor(T.RGB(copper <= 0 and "accent" or "white", dim and 0.6 or 1))
 end
 
-local function drawDriver(r, d)
+-- cheapest, place: a low row only (whether it is marked so, whether it tells the place)
+local function drawDriver(r, d, cheapest, place)
 	r.driver = d
 	r.name:SetText(d.who)
 	r.place:SetText(W.PlaceLabel(d.dest))
-	drawPrice(r, Sec.FareOf(d))
-	local state = d.state == "busy" and W.L["Busy"] or (d.state == "paused" and W.L["Paused"]) or nil
-	r.state:SetTextColor(T.RGB(d.state == "busy" and "red" or "muted"))
-	lay(r, UI.DangerOf(d) > 0, state)
+	local state, colour = reasonOf(d)
+	drawPrice(r, Sec.FareOf(d), nil, state ~= nil)
+	r.state:SetTextColor(T.RGB(colour))
+	if r.low then layLow(r, UI.DangerOf(d) > 0, state, cheapest == true, place == true)
+	else lay(r, UI.DangerOf(d) > 0, state) end
 	Sec.DrawRequest(r.request, d)
 	r.request:SetActive(Sec.requestBlock(d.key) == nil)
 end
@@ -172,7 +244,7 @@ local function buildList(body)
 	})
 	f.search:SetPoint("TOPLEFT")
 	f.scroll, f.body = G.Scroll(f, INNER, VIEW, ROW + GAP, function()
-		if ui.hotRequest and not inCombat() then ui.hotRequest = nil end -- (another row is under the pointer now)
+		ui.hotRequest = nil -- (another row is under the pointer now, and this one may be out of sight; also when a fight ends)
 		UI.SyncSecure()
 	end)
 	f.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -(SEARCH + 8))
@@ -197,6 +269,7 @@ local function drawList(f)
 	if not f.search.edit:HasFocus() then f.search:Set(ui.filter and ui.filter.text or "") end
 	if ui.searched then
 		f.scroll.Top()
+		ui.hotRequest = nil -- (its row may be out of sight now: the secure button leaves it after this drawing, or stays away when a fight ends)
 		ui.searched = nil
 	end
 	local all = UI.Drivers()

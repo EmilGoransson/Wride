@@ -4,7 +4,7 @@
 --   sheet (PriceRange, 2.6.0) and the per-place counts of drivers seen in
 --   the last 48 hours (from this PC's own seenDrivers; nothing is sent or asked for).
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
---   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor,
+--   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.WhyNotFree, W.DriverList.FreeOnly, W.DriverList.OpenFor,
 --   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.PlaceSummary, W.DriverList.AtFlightMaster (2.7.0)
 -- Internals: waiting (2.9.11), readyRank, apart, steps, closeTo, shareCloseFares, tieBefore, bestBefore, noteOf, mine,
 --   isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard (field 23 of a heard D)
@@ -113,16 +113,18 @@ local function waiting(d)
 	return math.max(d.ahead or 0, math.min(1, n)), math.max(d.queue or 0, n - 1)
 end
 
--- Free to take a rider now: open, nobody waiting, seats left (seats unknown, nil, counts as room: only a driver's own 0 is full).
-function DL.FreeOnly(d)
-	if type(d) ~= "table" then return false end
-	if d.state ~= "open" then return false end
+-- Why a driver can't take a rider now: "closed" (not open: busy, paused), "waiting" and how many riders, or "full"; nil: free. (Seats
+-- unknown, nil, count as room: only a driver's own 0 is full.)
+function DL.WhyNotFree(d)
+	if type(d) ~= "table" or d.state ~= "open" then return "closed" end
 	local ahead, queue = waiting(d)
-	if queue > 0 then return false end
-	if ahead > 0 then return false end
-	if d.seats == 0 then return false end
-	return true
+	if ahead > 0 or queue > 0 then return "waiting", math.max(0, ahead) + math.max(0, queue) end
+	if d.seats == 0 then return "full" end
+	return nil
 end
+
+-- Free to take a rider now: open, nobody waiting, seats left.
+function DL.FreeOnly(d) return DL.WhyNotFree(d) == nil end
 
 -- Every order name gives the same list: free drivers first, the cheapest first (W.CheaperBefore).
 function DL.Sorted(order, filter)

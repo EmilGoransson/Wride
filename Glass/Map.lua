@@ -1,7 +1,7 @@
 -- Module: Glass.Map
--- Purpose: the Map tab. Both continents side by side with a pin for every Warlock at the spot they broadcast; a click on a zone
---   opens its map, a right click or Back leaves it. A click on a pin shows that Warlock's row under the map; only the row's
---   Request button books.
+-- Purpose: the Map tab. Both continents side by side, in halves of one size, with a pin for every Warlock at the spot they broadcast; a click on a zone
+--   opens its map, a right click or Back leaves it. A click on a pin shows that Warlock's row under the map; where several stand
+--   together the map shrinks and all of them are listed under it, the cheapest free one marked. Only a row's Request books.
 -- API: (none; the page is Window's)
 -- Drawing: on events, and once a second while the tab is open (where you stand). The art is laid only when the view changes.
 --   Nothing is put on the game's own world map or on the minimap.
@@ -15,16 +15,25 @@ local INNER, BODY = Win.INNER, Win.BODY
 
 local CARD, GAP, HEAD, EDGE = 56, 8, 34, 6
 local VIEW = BODY - CARD - GAP -- the map's height
+local SMALL, TITLE = 200, 34 -- ... with a list open; the list's heading, with its gaps
+local STEP, SHOWN = Ride.LOW + 6, 4 -- a row of the list with its gap; how many fit
 local PIN, NEAR = 16, 15 -- pins closer than NEAR share one
+local NAME, CORNER = 24, 12 -- the room of the continents' names over their maps; the radius of the panel's corners (G.Box)
+-- the game's continent art has a black, ragged edge: these shares of it are never shown
+local RIM = { left = 0.02, right = 0.02, top = 0.02, bottom = 0.055 }
+local TINT, SEA = { 0.50, 0.58, 0.72 }, { 0.15, 0.19, 0.25 } -- the art's (dim and cool, so the pins stand out); the sea where there is none
 
 ---------------------------------------------------------------------------
 -- The world and the maps
 ---------------------------------------------------------------------------
 
 -- Kalimdor on the left. land: the coastline in world yards { minX, minY, maxX, maxY } (x north, y west); map: its uiMapID when the
--- game does not list the continents
+-- game does not list the continents; name: when it does not say one
 local ORDER = { 1, 0 }
-local CONT = { [1] = { land = { -9800, -7700, 11100, 4200 }, map = 1414 }, [0] = { land = { -15000, -8000, 10400, 3200 }, map = 1415 } }
+local CONT = {
+	[1] = { land = { -9800, -7700, 11100, 4200 }, map = 1414, name = "Kalimdor" },
+	[0] = { land = { -15000, -8000, 10400, 3200 }, map = 1415, name = "Eastern Kingdoms" },
+}
 local AZEROTH, CONTINENT, ZONE, MARGIN = 947, 2, 3, 250
 
 -- how a map lies in the world, from three of its corners: { cont, w, h (yards), uv(wx, wy) -> 0..1, 0..1 }; nil: the game can't say
@@ -88,15 +97,28 @@ local function artOf(mapID)
 	return { w = w, h = h, tw = tw, th = th, cols = cols, files = list }
 end
 
--- A pane is one map on the panel: { mapID, cont, geo, art, u0, v0, u1, v1 (the part shown), x, y, w, h (where; y down) }
+-- A pane is one map on the panel: { mapID, cont, geo, art, u0, v0, u1, v1 (the part shown), x, y, w, h (where; y down) }; a
+-- continent's has its name too
 
--- both continents, each cut to its land, at one scale
-local function worldPanes()
-	local ids, panes, wide, high = continents(), {}, 0, 0
-	for _, cont in ipairs(ORDER) do
+-- the part of an axis to show: long, round the middle of from..to, but within low..high
+local function part(from, to, long, low, high)
+	local mid = (from + to) / 2
+	if low then mid = math.max(low + long / 2, math.min(high - long / 2, mid)) end
+	return mid - long / 2, mid + long / 2
+end
+
+-- Both continents in halves of one size, filled to the panel's edges. Each is as large as it must be to show all its land and
+-- nothing of its art's black edge, so their scales may differ by a few percent. tall: the map's height
+local function worldPanes(tall)
+	local ids, panes = continents(), {}
+	local w, h = INNER / 2, tall - NAME
+	for i, cont in ipairs(ORDER) do
 		local id = ids[cont]
 		local geo = geoOf(id)
-		local p = { mapID = id, cont = cont, geo = geo and geo.cont == cont and geo or nil }
+		local p = { mapID = id, cont = cont, geo = geo and geo.cont == cont and geo or nil, x = (i - 1) * w, y = NAME, w = w, h = h }
+		local info = mapInfo(id)
+		p.name = info and W.Str(info.name) or ""
+		if p.name == "" then p.name = W.L[CONT[cont].name] end
 		if p.geo then p.art = artOf(id) else p.geo = landGeo(cont) end
 		local u0, v0, u1, v1 = 1, 1, 0, 0
 		local function take(wx, wy)
@@ -110,28 +132,27 @@ local function worldPanes()
 			if c == cont then take(wx, wy) end
 		end
 		local mu, mv = MARGIN / p.geo.w, MARGIN / p.geo.h
-		p.u0, p.v0, p.u1, p.v1 = math.max(0, u0 - mu), math.max(0, v0 - mv), math.min(1, u1 + mu), math.min(1, v1 + mv)
-		p.w, p.h = (p.u1 - p.u0) * p.geo.w, (p.v1 - p.v0) * p.geo.h
-		wide, high = wide + p.w, math.max(high, p.h)
-		panes[#panes + 1] = p
-	end
-	local s = math.min((INNER - EDGE * 2) / wide, (VIEW - EDGE * 2) / high)
-	local x = (INNER - wide * s) / 2
-	for _, p in ipairs(panes) do
-		p.w, p.h = p.w * s, p.h * s
-		p.x, p.y = x, (VIEW - p.h) / 2
-		x = x + p.w
+		u0, v0, u1, v1 = math.max(0, u0 - mu), math.max(0, v0 - mv), math.min(1, u1 + mu), math.min(1, v1 + mv)
+		local s = math.min(w / ((u1 - u0) * p.geo.w), h / ((v1 - v0) * p.geo.h))
+		local left, right, top, bottom
+		if p.art then
+			left, right, top, bottom = RIM.left, 1 - RIM.right, RIM.top, 1 - RIM.bottom
+			s = math.max(s, w / ((right - left) * p.geo.w), h / ((bottom - top) * p.geo.h))
+		end
+		p.u0, p.u1 = part(u0, u1, w / s / p.geo.w, left, right)
+		p.v0, p.v1 = part(v0, v1, h / s / p.geo.h, top, bottom)
+		panes[i] = p
 	end
 	return panes
 end
 
-local function zonePanes(mapID)
+local function zonePanes(mapID, high)
 	local geo, art = geoOf(mapID), artOf(mapID)
 	local aspect = art and art.w / art.h or 1.5
-	local w = math.min(INNER - EDGE * 2, (VIEW - HEAD - EDGE) * aspect)
+	local w = math.min(INNER, (high - HEAD) * aspect)
 	local h = w / aspect
 	return { { mapID = mapID, cont = geo and geo.cont, geo = geo, art = art, u0 = 0, v0 = 0, u1 = 1, v1 = 1,
-		x = (INNER - w) / 2, y = HEAD + (VIEW - HEAD - EDGE - h) / 2, w = w, h = h } }
+		x = (INNER - w) / 2, y = HEAD + (high - HEAD - h) / 2, w = w, h = h } }
 end
 
 ---------------------------------------------------------------------------
@@ -199,6 +220,12 @@ end
 
 local function mapClick(f, button)
 	if button == "RightButton" then back() return end
+	if ui.mapSpot then -- (beside the open pin: the list closes, no zone opens)
+		ui.mapSpot = nil
+		W.Sound("click")
+		UI.RefreshNow()
+		return
+	end
 	local cx, cy = call(GetCursorPosition)
 	cx, cy = N(cx), N(cy)
 	local s, l, t = N(f.map:GetEffectiveScale()), N(f.map:GetLeft()), N(f.map:GetTop())
@@ -206,7 +233,8 @@ local function mapClick(f, button)
 	local x, y = cx / s - l, t - cy / s
 	for _, p in ipairs(f.panes) do
 		if x >= p.x and x <= p.x + p.w and y >= p.y and y <= p.y + p.h then
-			local id = zoneAt(p.mapID, p.u0 + (x - p.x) / p.w * (p.u1 - p.u0), p.v0 + (y - p.y) / p.h * (p.v1 - p.v0))
+			local u, v = p.u0 + (x - p.x) / p.w * (p.u1 - p.u0), p.v0 + (y - p.y) / p.h * (p.v1 - p.v0)
+			local id = zoneAt(p.mapID, u, v)
 			if not id then return end
 			local path = ui.mapPath
 			for i = #path, 1, -1 do if path[i] == id then for j = #path, i, -1 do path[j] = nil end end end -- (back to one already open)
@@ -222,32 +250,60 @@ end
 -- Drawing
 ---------------------------------------------------------------------------
 
--- lays the art of the panes: each tile cut to the part of the map that shows
+-- one piece of the picture: a file (none: plain sea), where on the panel, and its texture's edges
+local function layTile(f, n, file, x, y, w, h, l, r, t, b)
+	local tile = f.tiles[n]
+	if not tile then
+		tile = f.map:CreateTexture(nil, "BORDER", nil, 0) -- (under the panel's bright rim)
+		f.tiles[n] = tile
+	end
+	if file then
+		tile:SetTexture(file)
+		tile:SetTexCoord(l, r, t, b)
+		tile:SetVertexColor(TINT[1], TINT[2], TINT[3])
+	else
+		tile:SetColorTexture(SEA[1], SEA[2], SEA[3])
+		tile:SetVertexColor(1, 1, 1)
+	end
+	call(tile.SetDesaturated, tile, file ~= nil)
+	tile:SetSize(w, h)
+	tile:ClearAllPoints()
+	tile:SetPoint("TOPLEFT", f.map, "TOPLEFT", x, -y)
+	tile:Show()
+end
+
+-- The panel in bands { top, bottom, inset }: one for most of it, then one for each line of its round lower corners
+local function bands(high)
+	local list = { { 0, high - CORNER, 0 } }
+	for i = CORNER, 1, -1 do
+		list[#list + 1] = { high - i, high - i + 1, CORNER - math.sqrt(CORNER ^ 2 - (CORNER - i + 0.5) ^ 2) }
+	end
+	return list
+end
+
+-- Lays the panes: each tile of the art (without art: the sea) cut to the part of the map that shows, to the map itself (its last
+-- tiles are partly empty) and to the panel's round corners.
 local function layArt(f)
-	local n = 0
+	local n, rows = 0, bands(f.high)
 	for _, p in ipairs(f.panes) do
-		local a = p.art
+		local a = p.art or (p.name and { w = 1, h = 1, tw = 1, th = 1, cols = 1, files = { false } })
 		if a then
-			local x0, y0, x1, y1 = p.u0 * a.w, p.v0 * a.h, p.u1 * a.w, p.v1 * a.h
-			local kx, ky = p.w / (x1 - x0), p.h / (y1 - y0)
+			local art = p.art ~= nil
+			local kx, ky = p.w / (p.u1 - p.u0) / a.w, p.h / (p.v1 - p.v0) / a.h -- panel units for one of the art's pixels
 			for i, file in ipairs(a.files) do
 				local tx, ty = (i - 1) % a.cols * a.tw, math.floor((i - 1) / a.cols) * a.th
-				local l, r, t, b = math.max(tx, x0), math.min(tx + a.tw, x1), math.max(ty, y0), math.min(ty + a.th, y1)
-				if r > l and b > t then
-					n = n + 1
-					local tile = f.tiles[n]
-					if not tile then
-						tile = f.map:CreateTexture(nil, "ARTWORK")
-						call(tile.SetDesaturated, tile, true)
-						tile:SetVertexColor(0.50, 0.58, 0.72) -- (dim and cool, so the pins stand out)
-						f.tiles[n] = tile
+				-- the tile on the panel, before it is cut
+				local left, top = p.x + (tx - p.u0 * a.w) * kx, p.y + (ty - p.v0 * a.h) * ky
+				local right, bottom = left + math.min(a.tw, a.w - tx) * kx, top + math.min(a.th, a.h - ty) * ky
+				if not art then left, top, right, bottom = p.x, p.y, p.x + p.w, p.y + p.h end
+				for _, band in ipairs(rows) do
+					local l, r = math.max(left, p.x, band[3]), math.min(right, p.x + p.w, INNER - band[3])
+					local t, b = math.max(top, p.y, band[1]), math.min(bottom, p.y + p.h, band[2])
+					if r - l > 0.01 and b - t > 0.01 then
+						n = n + 1
+						layTile(f, n, art and file or nil, l, t, r - l, b - t,
+							(l - left) / kx / a.tw, (r - left) / kx / a.tw, (t - top) / ky / a.th, (b - top) / ky / a.th)
 					end
-					tile:SetTexture(file)
-					tile:SetTexCoord((l - tx) / a.tw, (r - tx) / a.tw, (t - ty) / a.th, (b - ty) / a.th)
-					tile:SetSize((r - l) * kx, (b - t) * ky)
-					tile:ClearAllPoints()
-					tile:SetPoint("TOPLEFT", f.map, "TOPLEFT", p.x + (l - x0) * kx, -(p.y + (t - y0) * ky))
-					tile:Show()
 				end
 			end
 		end
@@ -255,11 +311,37 @@ local function layArt(f)
 	for i = n + 1, #f.tiles do f.tiles[i]:Hide() end
 end
 
--- opens the view ui.mapPath names
+-- the continents' names over their maps, and the bar between the two; none on a zone's map
+local function layNames(f)
+	for i in ipairs(ORDER) do
+		local p, name = f.panes[i], f.names[i]
+		local on = p ~= nil and p.name ~= nil
+		name:SetShown(on)
+		if on then
+			name:ClearAllPoints()
+			name:SetPoint("CENTER", f.map, "TOPLEFT", p.x + p.w / 2, -(NAME + 1) / 2)
+			T.Fit(name, p.w - 16)
+			name:SetText(p.name)
+		end
+	end
+	f.bar:SetShown(#f.panes > 1)
+end
+
+-- lays the open map at this height
+local function layView(f, high)
+	f.high = high
+	f.panes = high == VIEW and f.full or (f.view and zonePanes(f.view, high) or worldPanes(high))
+	f.map:SetHeight(high)
+	layArt(f)
+	layNames(f)
+end
+
+-- opens the view ui.mapPath names. full: its panes at full size, where it is decided who shares a pin
 local function openView(f, mapID)
 	f.view, f.opens = mapID, ui.opens
-	f.panes = mapID and zonePanes(mapID) or worldPanes()
-	layArt(f)
+	f.full = mapID and zonePanes(mapID, VIEW) or worldPanes(VIEW)
+	f.ranks, f.ranked = {}, 0
+	layView(f, VIEW)
 	local info = mapInfo(mapID)
 	f.title:SetText(info and W.Str(info.name) or "")
 	f.back:SetShown(mapID ~= nil)
@@ -280,23 +362,59 @@ local function put(b, f, x, y)
 	b:Show()
 end
 
-local function pinTip(pin)
-	local d = pin.list[1]
-	for _, x in ipairs(pin.list) do if x.key == ui.mapPick then d = x end end
-	local lines = { { W.PlaceLabel(d.dest), "white" }, { S.money(Sec.FareOf(d)), "accent" } }
-	if #pin.list > 1 then lines[3] = W.Plural(#pin.list, "%d driver", "%d drivers") end
-	Ride.Tip(pin, d, lines)
+-- The free Warlock (as W.CheaperBefore has it) with the lowest price said, and that price; nil: nobody is free. The first of the
+-- list at one price. Mostly the top row; not when one who let this player down, or a guild ride on the house, is the cheapest.
+local function cheapest(list)
+	local best, low
+	for _, d in ipairs(list) do
+		if W.FreeStanding(d) == 0 then
+			local fare = Sec.FareOf(d)
+			if not best or fare < low then best, low = d, fare end
+		end
+	end
+	return best, low
 end
 
--- a click shows the pin's Warlock; the next one steps to the next Warlock there. It never books.
+local function count(list) return W.Plural(#list, "%d driver", "%d drivers") end
+-- the one place all of them go to, or nil
+local function placeOf(list)
+	for i = 2, #list do if not S.SamePlace(list[i].dest, list[1].dest) then return nil end end
+	return W.PlaceLabel(list[1].dest)
+end
+
+local function pinTip(pin)
+	local list = pin.list
+	if #list == 1 then
+		Ride.Tip(pin, list[1], { { W.PlaceLabel(list[1].dest), "white" }, { S.money(Sec.FareOf(list[1])), "accent" } })
+		return
+	end
+	local lines, place, _, low = {}, placeOf(list), cheapest(list)
+	if place then lines[1] = { place, "white" } end
+	if low then lines[#lines + 1] = { W.Lf("from %s", S.money(low)), "accent" } end
+	for _, d in ipairs(list) do
+		if UI.DangerOf(d) > 0 then lines[#lines + 1] = { W.L["Danger at the landing spot"], "red" } break end
+	end
+	T.TipShow(pin, count(list), lines, "ANCHOR_RIGHT")
+end
+
+local function remember(list, x, y, fresh)
+	local keys = {}
+	for _, d in ipairs(list) do keys[d.key] = true end
+	ui.mapSpot = { keys = keys, x = x, y = y, fresh = fresh }
+end
+
+-- a click shows the pin's Warlock, or the list of all who stand there; one more closes the list. It never books.
 local function pinClick(pin, button)
 	if button == "RightButton" then back() return end
-	local at = 0
-	for i, d in ipairs(pin.list) do if d.key == ui.mapPick then at = i end end
-	ui.mapPick = pin.list[at % #pin.list + 1].key
+	local one = #pin.list == 1
+	if one then ui.mapPick, ui.mapSpot = pin.list[1].key, nil
+	else
+		ui.mapPick = nil
+		if pin.open then ui.mapSpot = nil else remember(pin.list, pin.x, pin.y, true) end
+	end
 	W.Sound("click")
 	UI.RefreshNow()
-	pinTip(pin)
+	if one then pinTip(pin) else T.TipHide(pin) end -- (the map changed its size: the pin is elsewhere now)
 end
 
 local function newPin(f)
@@ -316,44 +434,100 @@ end
 
 local STATE = { open = "accent", busy = "red", paused = "muted" }
 
--- The Warlocks in the view, those who stand together under one pin: the list's order (cheapest free first) holds in each. -> how many pins
-local function drawPins(f, list)
-	local groups = {}
+-- The Warlocks in the view, those who stand together under one pin: { x, y (at full size), spot (its first one's), list }. The list's
+-- order (cheapest free first) holds in each. Who shares a pin is decided on the full-size map and in the order they came into the
+-- view: neither an open list, nor a new price, nor a newcomer parts those who stand together.
+local function groupsOf(f, list)
+	local seen, groups, into = {}, {}, {}
 	for _, d in ipairs(list) do
 		local s = spotOf(d)
 		local x, y
-		if s then x, y = onPanel(f.panes, s) end
+		if s then x, y = onPanel(f.full, s) end
 		if x then
-			local into
-			for _, g in ipairs(groups) do
-				if (g.x - x) ^ 2 + (g.y - y) ^ 2 < NEAR * NEAR then into = g break end
+			if not f.ranks[d.key] then
+				f.ranked = f.ranked + 1
+				f.ranks[d.key] = f.ranked
 			end
-			if not into then
-				into = { x = x, y = y, rough = s.rough, list = {} }
-				groups[#groups + 1] = into
-			end
-			into.list[#into.list + 1] = d
+			seen[#seen + 1] = { d = d, spot = s, x = x, y = y, rank = f.ranks[d.key] }
 		end
 	end
+	local order = {}
+	for i, p in ipairs(seen) do order[i] = p end
+	table.sort(order, function(a, b) return a.rank < b.rank end)
+	for _, p in ipairs(order) do
+		for _, g in ipairs(groups) do
+			if (g.x - p.x) ^ 2 + (g.y - p.y) ^ 2 < NEAR * NEAR then into[p] = g break end
+		end
+		if not into[p] then
+			into[p] = { x = p.x, y = p.y, list = {} }
+			groups[#groups + 1] = into[p]
+		end
+	end
+	for _, p in ipairs(seen) do
+		local g = into[p]
+		g.spot = g.spot or p.spot
+		g.list[#g.list + 1] = p.d
+	end
+	return groups
+end
+
+-- the pin whose list is open: the one with the most of those who stood there, then the nearest; nil when all have left
+local function openGroup(groups)
+	local spot, best, most, far = ui.mapSpot, nil, 0, nil
+	if not spot then return nil end
+	for _, g in ipairs(groups) do
+		local n, away = 0, (g.x - spot.x) ^ 2 + (g.y - spot.y) ^ 2
+		for _, d in ipairs(g.list) do if spot.keys[d.key] then n = n + 1 end end
+		if n > most or (n > 0 and n == most and away < far) then best, most, far = g, n, away end
+	end
+	return best
+end
+
+local function drawPins(f, groups, open)
 	for i, g in ipairs(groups) do
 		local b = f.pins[i]
 		if not b then b = newPin(f) f.pins[i] = b end
 		if b.list and b.list[1].key ~= g.list[1].key then T.TipHide(b) end -- (another Warlock's pin now)
-		b.list = g.list
-		local danger, picked = false, false
+		b.list, b.x, b.y, b.open = g.list, g.x, g.y, g == open
+		local danger, picked = false, g == open
 		for _, d in ipairs(g.list) do
 			danger = danger or UI.DangerOf(d) > 0
 			picked = picked or d.key == ui.mapPick
 		end
-		b.surface:SetColor(STATE[g.list[1].state], g.rough and 0.6 or 1) -- (paler: only the place is known)
+		b.surface:SetColor(STATE[g.list[1].state], g.spot.rough and 0.6 or 1) -- (paler: only the place is known)
 		b.surface.rim:SetColor(picked and "white" or "ink", 1)
 		b:SetScale(picked and 1.3 or 1)
+		b:SetFrameLevel(f.map:GetFrameLevel() + (picked and 7 or 4)) -- (above its neighbours and their Danger marks)
 		b.count:SetText(#g.list > 1 and #g.list or "")
 		b.danger:SetShown(danger)
-		put(b, f, g.x / (picked and 1.3 or 1), g.y / (picked and 1.3 or 1))
+		local x, y = onPanel(f.panes, g.spot)
+		put(b, f, x / (picked and 1.3 or 1), y / (picked and 1.3 or 1))
 	end
 	for i = #groups + 1, #f.pins do f.pins[i]:Hide() end
-	return #groups
+end
+
+-- all who stand at the open pin
+local function drawList(f, list)
+	local l = f.list
+	if ui.mapSpot.fresh then
+		ui.mapSpot.fresh = nil
+		l.scroll.Top()
+		ui.hotRequest = nil -- (its row may lie outside the list now)
+	end
+	local place, low = placeOf(list), cheapest(list)
+	l.title:SetText(count(list) .. (place and " \194\183 " .. place or ""))
+	for i, d in ipairs(list) do
+		local r = l.rows[i]
+		if not r then
+			r = Ride.NewRow(l.body, true)
+			r:SetPoint("TOPLEFT", l.body, "TOPLEFT", 0, -(i - 1) * STEP)
+			l.rows[i] = r
+		end
+		Ride.DrawRow(r, d, d == low, not place) -- (places far apart may share a pin on the continents: each row then tells its own)
+		r:Show()
+	end
+	for i = #list + 1, #l.rows do l.rows[i]:Hide() end
+	l.scroll:SetContent(#list * STEP)
 end
 
 local function markAt(f, mark, spot)
@@ -369,15 +543,27 @@ local function goalOf(rv)
 end
 
 local function drawMap(f)
-	if f.opens ~= ui.opens or not ui.mapPath then ui.mapPath, ui.mapPick = {}, nil end -- (the window opens on both continents)
+	if f.opens ~= ui.opens or not ui.mapPath then ui.mapPath, ui.mapPick, ui.mapSpot = {}, nil, nil end -- (the window opens on both continents)
 	local view = ui.mapPath[#ui.mapPath]
-	if f.view ~= view or f.opens ~= ui.opens then openView(f, view) end
+	if f.view ~= view or f.opens ~= ui.opens then
+		ui.mapSpot = nil -- (other pins on another map)
+		openView(f, view)
+	end
 
 	local all, pick = UI.Drivers(), nil
 	ui.listEmpty = #all == 0
+	local groups = groupsOf(f, all)
+	local open = openGroup(groups)
+	if open and #open.list > 1 then remember(open.list, open.x, open.y, ui.mapSpot.fresh)
+	else
+		if open then ui.mapPick = open.list[1].key end -- (one is left there: the card)
+		open, ui.mapSpot = nil, nil
+	end
+	local high = open and SMALL or VIEW
+	if f.high ~= high then layView(f, high) end
 	for _, d in ipairs(all) do if d.key == ui.mapPick then pick = d end end
 	if not pick then ui.mapPick = nil end -- (gone: nobody takes their place on the card)
-	local pins = drawPins(f, all)
+	drawPins(f, groups, open)
 	markAt(f, f.me, spotAt(W.MyPosition()))
 	local rv = S.RideView()
 	local riding = S.RideActive(rv)
@@ -385,11 +571,13 @@ local function drawMap(f)
 
 	f.card:SetShown(pick ~= nil)
 	if pick then Ride.DrawRow(f.card, pick) end
+	f.list:SetShown(open ~= nil)
+	if open then drawList(f, open.list) end
 	local line
-	if not pick then
+	if not (pick or open) then
 		if riding then line = W.PlaceLabel(rv.dest)
 		elseif #all == 0 then line = W.L["No drivers online"]
-		elseif pins == 0 then
+		elseif #groups == 0 then
 			local name = f.title:GetText() or ""
 			line = name ~= "" and W.Lf("No drivers to %s right now", name) or W.L["Position not shared by the game here"]
 		else line = W.L["Pick a driver"] end
@@ -399,10 +587,27 @@ local function drawMap(f)
 	return true
 end
 
+local function buildList(f)
+	local l = CreateFrame("Frame", nil, f)
+	l:SetSize(INNER, BODY - SMALL)
+	l:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -SMALL)
+	l.title = T.Text(l, "sub", "muted", "LEFT", "regular")
+	l.title:SetPoint("LEFT", l, "TOPLEFT", 0, -TITLE / 2)
+	T.Fit(l.title, INNER)
+	l.scroll, l.body = G.Scroll(l, INNER, STEP * SHOWN, STEP, function()
+		ui.hotRequest = nil -- (another row is under the pointer now, and this one may be out of sight; also when a fight ends)
+		UI.SyncSecure()
+	end)
+	l.scroll:SetPoint("TOPLEFT", l, "TOPLEFT", 0, -TITLE)
+	l.rows = {}
+	l:Hide()
+	return l
+end
+
 Win.Page("Map", function(body)
 	local f = CreateFrame("Frame", nil, body)
 	f:SetAllPoints(body)
-	f.tiles, f.pins = {}, {}
+	f.tiles, f.pins, f.names = {}, {}, {}
 	f.map = G.Box(f, INNER, VIEW, "Button")
 	f.map:SetPoint("TOPLEFT")
 	f.map:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -412,14 +617,27 @@ Win.Page("Map", function(body)
 	f.title = T.Text(f.map, "body", "white", "CENTER", "medium")
 	f.title:SetPoint("CENTER", f.map, "TOP", 0, -17)
 	T.Fit(f.title, INNER - 2 * (72 + EDGE * 2))
+	for i in ipairs(ORDER) do
+		f.names[i] = T.Text(f.map, "sub", "white", "CENTER", "medium")
+	end
+	f.bar = f.map:CreateTexture(nil, "BORDER", nil, 2)
+	f.bar:SetColorTexture(1, 1, 1, 0.3)
+	f.bar:SetWidth(2)
+	f.bar:SetPoint("TOPLEFT", f.map, "TOPLEFT", INNER / 2 - 1, -1)
+	f.bar:SetPoint("BOTTOMLEFT", f.map, "BOTTOMLEFT", INNER / 2 - 1, 1)
 	f.goal = dot(f, 34, 1, "accent", 0.35)
 	f.goal.surface.rim:SetColor("accent", 1)
 	f.me = dot(f, 10, 2, "white", 1)
 	f.me.surface.rim:SetColor("ink", 1)
 	f.card = Ride.NewRow(f)
 	f.card:SetPoint("BOTTOMLEFT")
+	f.list = buildList(f)
 	f.line = T.Text(f, "body", "muted", "CENTER", "regular")
 	f.line:SetPoint("CENTER", f, "BOTTOM", 0, CARD / 2)
 	T.Fit(f.line, INNER - 16)
-	return { frame = f, Draw = function() return drawMap(f) end }
+	return {
+		frame = f,
+		Wheel = function(delta) if f.list:IsShown() then f.list.scroll.Wheel(delta) end end,
+		Draw = function() return drawMap(f) end,
+	}
 end)

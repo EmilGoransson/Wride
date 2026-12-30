@@ -171,6 +171,42 @@ ok("moved: a click that very moment asks nobody", sent == "" and not W.ride, sen
 W.drivers.newcomer = nil M.mouse = nil redraw()
 clean("moved")
 
+-- a search makes the list jump to its top: no secure button is left lying where a row was, nor laid there when a fight ends
+do
+	local kept = W.drivers
+	local function fresh()
+		W.drivers = {}
+		for i = 1, 12 do driver("Lock" .. ("abcdefghijkl"):sub(i, i), i * 1000, "Ratchet") end
+		UI.SetSearch("") UI.RefreshNow()
+		for _ = 1, 20 do ui.onWheel(-1) end
+	end
+	local function hoverLast() local b = rows()[12].request M.mouse = b M.script(b, "OnEnter") M.run(1) return b end
+	local function strayed()
+		local b = WuberRequestButton
+		if not b:IsVisible() then return false end
+		local s2 = b.pill.parent.parent.parent
+		return b:GetTop() * b:GetEffectiveScale() > s2:GetTop() * s2:GetEffectiveScale() + 1 or b:GetBottom() * b:GetEffectiveScale() < s2:GetBottom() * s2:GetEffectiveScale() - 1
+	end
+	fresh() hoverLast()
+	ok("jump: (the secure button is up, over a row in sight)", WuberRequestButton:IsVisible() and not strayed())
+	UI.SetSearch("lock") M.run(1)
+	ok("jump: a search leaves no button for a row out of sight", #rows() == 12 and not strayed() and not WuberRequestButton:IsVisible())
+	fresh() M.combat(true) M.run(1) hoverLast()
+	UI.SetSearch("lock") M.run(1)
+	M.combat(false) M.run(1)
+	ok("jump: nor one after a fight in which it was searched", not strayed() and not WuberRequestButton:IsVisible())
+	fresh() M.combat(true) M.run(1) hoverLast()
+	for _ = 1, 20 do ui.onWheel(1) end
+	M.combat(false) M.run(1)
+	ok("jump: nor one after a fight in which it was scrolled", not strayed() and not WuberRequestButton:IsVisible())
+	hit, did = M.click(rows()[1].request)
+	ok("jump: Request works as before after it", hit.name == "WuberRequestButton" and did and did:find("^/w Locka "), did)
+	W.ClearRide() M.mouse = nil UI.SetSearch("") W.drivers = kept
+	for _, d in pairs(kept) do d.heard, d.at, d.last = M.now, M.now, M.now end
+	M.run(30) redraw("RIDE")
+	clean("jump")
+end
+
 ---------------------------------------------------------------------------
 -- A rider: every step of a ride
 ---------------------------------------------------------------------------
@@ -317,9 +353,43 @@ for _, l in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zh
 	start("WARLOCK", l)
 	driver("Cheap", 5000, "Ratchet") driver("Gratis", 0, "Booty Bay")
 	UI.Toggle(true) redraw() UI.ShowDrive("crew") M.run(1) UI.ShowDrive("console") M.run(1) UI.Show("settings") M.run(1)
-	M.map() UI.SelectTab("Map") M.run(2)
+	M.map() C_Map.GetMapInfo = function() return nil end UI.SelectTab("Map") M.run(2)
+	do -- the continents' names, from the addon's own words where the game gives none
+		local m, wrong = W.Mod("Glass.Window").PageOf("Map").frame, nil
+		for i, word in ipairs({ "Kalimdor", "Eastern Kingdoms" }) do
+			local fs = m.names[i]
+			if fs:GetText() ~= W.L[word] or not fs:IsVisible() or fs:IsTruncated() or fs:GetStringWidth() > m.panes[i].w then wrong = fs:GetText() end
+		end
+		ok(l .. ": both continents are named in this language, each whole over its box", not wrong and m.names[2]:GetText() ~= "Eastern Kingdoms", wrong)
+	end
+	do -- why a Warlock can't take the player, beside the longest names, with Danger and a place on the row
+		local DangerOf, wrong, seen = UI.DangerOf, nil, 0
+		UI.DangerOf = function() return 2, 60 end
+		W.drivers = {}
+		local spot = { mapID = 1446, x = 0.5, y = 0.5 }
+		local function long(name, dest, o) o.mapID, o.x, o.y = spot.mapID, spot.x, spot.y driver(name, 125000, dest, o) end
+		long("Wwwwwwwwwwww", "Gadgetzan", { ahead = 1, queue = 11 }) long("Mmmmmmmmmmmm", "Tanaris", { seats = 0 })
+		long("Oooooooooooo", "Gadgetzan", { state = "busy" }) long("Qqqqqqqqqqqq", "Tanaris", { state = "paused" })
+		redraw()
+		local function ends(fs) return fs:GetLeft() + math.min(fs:GetWidth(), fs:GetStringWidth()) end
+		local function starts(fs) return fs:GetRight() - math.min(fs:GetWidth(), fs:GetStringWidth()) end
+		for _, tab in ipairs({ "Map", "Ride" }) do
+			UI.SelectTab(tab) M.run(1)
+			if tab == "Map" then M.script(W.Mod("Glass.Window").PageOf("Map").frame.pins[1], "OnClick", "LeftButton") M.run(1) end
+			for _, r in ipairs(rows()) do
+				seen = seen + 1
+				if not r.state:IsVisible() or r.state:GetText() == "" or r.state:IsTruncated() then wrong = tab .. " state " .. r.state:GetText() end
+				if r.name:IsTruncated() then wrong = tab .. " name beside " .. r.state:GetText() end
+				if r.low and (ends(r.name) > r.state:GetLeft() or ends(r.state) > starts(r.price)) then wrong = tab .. " touching " .. r.state:GetText() end
+				if not r.low and ends(r.place) > starts(r.state) then wrong = tab .. " place touching " .. r.state:GetText() end
+			end
+		end
+		UI.DangerOf = DangerOf
+		ok(l .. ": the reason fits beside the longest names, with Danger and a place", not wrong and seen == 8, tostring(wrong) .. " " .. seen)
+	end
 	local tabs, bad = WuberFrame.tabs, nil
 	for tab, b in pairs(tabs) do if not b:IsVisible() or b.label:GetStringWidth() > b:GetWidth() - 12 then bad = tab .. " " .. b.label.text end end
+	ok(l .. ": Cheapest is translated", W.L["Cheapest"] ~= "Cheapest")
 	ok(l .. ": all four tabs show, each with its word whole", not bad, bad)
 	ok(l .. ": ... clear of the close button", tabs.Settings:GetRight() <= WuberFrame.close:GetLeft())
 	clean(l)
@@ -352,6 +422,57 @@ local function near(name, f, x, y)
 	ok(name, math.abs(fx - x) < 0.6 and math.abs(fy - y) < 0.6, ("%.1f %.1f, want %.1f %.1f"):format(fx, fy, x, y))
 end
 local function tiles() local n = 0 for _, t in ipairs(mapPage().tiles) do if t:IsVisible() then n = n + 1 end end return n end
+-- both continents in halves of one size, out to the panel's edges, with every place in sight and none of the art's black edge
+local function equalBoxes(name)
+	local m = mapPage()
+	local a, b = m.panes[1], m.panes[2]
+	ok(name .. ": ... side by side, out to the panel's edges", a.x == 0 and b.x == a.x + a.w and b.x + b.w == 348 and a.y <= 24 and a.y + a.h == m.map:GetHeight())
+	ok(name .. ": ... in halves of exactly one size and height", a.w == b.w and a.h == b.h and a.y == b.y and a.w > 0, ("%.2f x %.2f, %.2f x %.2f"):format(a.w, a.h, b.w, b.h))
+	local l, _, w = M.rect(m.bar)
+	local pl, _, pw = M.rect(m.map)
+	ok(name .. ": ... with a bar between them", m.bar:IsVisible() and math.abs(l + w / 2 - pl - pw / 2) < 0.01 and m.bar:GetHeight() > m.map:GetHeight() - 4)
+	local scales, off = {}, nil
+	for i, p in ipairs({ a, b }) do
+		local g = M.maps[p.mapID]
+		scales[i] = p.w / ((p.u1 - p.u0) * (g[5] - g[6]))
+		if math.abs(p.h / ((p.v1 - p.v0) * (g[7] - g[8])) / scales[i] - 1) > 0.0001 then off = p.mapID .. " stretched" end
+		if p.art and (p.u0 < 0.0199 or p.u1 > 0.9801 or p.v0 < 0.0199 or p.v1 > 0.9451) then off = p.mapID .. " shows the art's black edge" end
+		for _, place in ipairs(W.PLACES) do
+			local c, wx, wy = W.PlaceWorld(place)
+			local u, v = (g[5] - (wy or 0)) / (g[5] - g[6]), (g[7] - (wx or 0)) / (g[7] - g[8])
+			if c == g[4] and (u < p.u0 or u > p.u1 or v < p.v0 or v > p.v1) then off = place.name .. " is out of sight" end
+		end
+	end
+	ok(name .. ": ... every place in sight, no black edge, nothing stretched", not off, off)
+	ok(name .. ": ... at nearly the same scale", math.abs(scales[1] / scales[2] - 1) < 0.06, scales[1] / scales[2])
+	-- the names over them
+	local over
+	for i, p in ipairs({ a, b }) do
+		local fs = m.names[i]
+		local l, _, w = fs:GetLeft() - m.map:GetLeft(), nil, fs:GetWidth()
+		if not fs:IsVisible() or l < p.x or l + w > p.x + p.w or m.map:GetTop() - fs:GetBottom() > p.y or fs:GetTop() > m.map:GetTop() then over = fs:GetText() end
+		for _, place in ipairs(W.PLACES) do
+			local c, wx, wy = W.PlaceWorld(place)
+			if c == M.maps[p.mapID][4] then
+				local _, y = expect(p.mapID, wx, wy)
+				if y / m.map:GetEffectiveScale() + 10.4 > fs:GetBottom() then over = "a pin at " .. place.name end
+			end
+		end
+	end
+	ok(name .. ": ... each with its name over it, clear of the pins", not over and m.names[1]:GetText() == "Kalimdor" and m.names[2]:GetText() == "Eastern Kingdoms", over)
+end
+-- the pixel of a map's art that shows at a point of a pane (u, v: the map's own 0..1), or nil
+local function artAt(p, u, v)
+	local m = mapPage()
+	local x, y = onScreen(p.x + (u - p.u0) / (p.u1 - p.u0) * p.w, p.y + (v - p.v0) / (p.v1 - p.v0) * p.h)
+	for _, t in ipairs(m.tiles) do
+		local l, b, w, h = M.rect(t)
+		if t:IsVisible() and x >= l and x <= l + w and y >= b and y <= b + h then
+			local i = t.file - p.mapID * 100 - 1
+			return (i % 4 + t.coord[1] + (t.coord[2] - t.coord[1]) * (x - l) / w) * 256, (math.floor(i / 4) + t.coord[3] + (t.coord[4] - t.coord[3]) * (b + h - y) / h) * 256
+		end
+	end
+end
 local function openMap(opts)
 	M.map(opts)
 	M.here = { 1411, 0.5, 0.5 }
@@ -371,7 +492,7 @@ for _, shape in ipairs({ "fields", "getxy" }) do
 	openMap({ getxy = shape == "getxy", nokids = shape == "getxy" })
 	local f = mapPage()
 	eq("map (" .. shape .. "): it opens on both continents", #f.panes .. " " .. f.panes[1].mapID .. " " .. f.panes[2].mapID, "2 1414 1415")
-	ok("map: ... side by side, inside the panel", f.panes[1].x >= 0 and math.abs(f.panes[1].x + f.panes[1].w - f.panes[2].x) < 0.01 and f.panes[2].x + f.panes[2].w <= 348)
+	equalBoxes("map")
 	ok("map: ... at one scale", math.abs(f.panes[1].h / f.panes[1].w * (f.panes[1].u1 - f.panes[1].u0) * 36799.8 / ((f.panes[1].v1 - f.panes[1].v0) * 24533.2) - 1) < 0.001)
 	ok("map: the game's art is laid", tiles() > 8)
 	local inside = true
@@ -380,6 +501,29 @@ for _, shape in ipairs({ "fields", "getxy" }) do
 		for _, c in ipairs(t.coord) do if c < 0 or c > 1 then inside = false end end
 	end end
 	ok("map: ... and cut to the panel", inside)
+	do -- the art's own pixels everywhere, but for the panel's round corners
+		local wrong, bare
+		local pl, pb, pw = M.rect(f.map)
+		for _, p in ipairs(f.panes) do
+			for i = 1, 60 do for j = 1, 90 do
+				local u, v = p.u0 + (p.u1 - p.u0) * (i - 0.5) / 60, p.v0 + (p.v1 - p.v0) * (j - 0.5) / 90
+				local px, py = p.x + (i - 0.5) / 60 * p.w, f.map:GetHeight() - p.y - (j - 0.5) / 90 * p.h -- (from the left, from below)
+				local cx, cy = math.min(px, 348 - px), py
+				local far = cx < 12 and cy < 12 and math.sqrt((12 - cx) ^ 2 + (12 - cy) ^ 2) or 0 -- (from the middle of the corner's circle)
+				local ax, ay = artAt(p, u, v)
+				if far > 13.5 and ax then bare = "art outside the corner" end
+				if far < 10.5 and not ax then wrong = "no art at " .. px .. " " .. py end
+				if ax and (math.abs(ax - u * 1002) > 0.5 or math.abs(ay - v * 668) > 0.5) then wrong = ("%d %.3f %.3f: %s %s"):format(p.mapID, u, v, ax, ay) end
+			end end
+		end
+		ok("map: ... fills both halves, each spot in its place", not wrong, wrong)
+		ok("map: ... and keeps within the panel's round corners", not bare, bare)
+		local at2, asked2 = C_Map.GetMapInfoAtPosition, 0
+		C_Map.GetMapInfoAtPosition = function(...) asked2 = asked2 + 1 return at2(...) end
+		M.clickAt(onScreen(20, 10)) M.clickAt(onScreen(200, 10))
+		ok("map: a click on a name does nothing", asked2 == 0 and #f.panes == 2, asked2)
+		C_Map.GetMapInfoAtPosition = at2
+	end
 	near("map: Orgrimmar's driver is where they stand", pinOf("Orgy"), expect(1414, world(1454, 0.5, 0.6)))
 	near("map: Booty Bay's is on the other continent", pinOf("Boot"), expect(1415, world(1434, 0.27, 0.77)))
 	near("map: one without a position is at the destination", pinOf("Nopos"), expect(1414, world(1413, W.ExactPlace("Ratchet").x, W.ExactPlace("Ratchet").y)))
@@ -390,22 +534,32 @@ for _, shape in ipairs({ "fields", "getxy" }) do
 	ok("map: no row until a pin is clicked", #rows() == 0 and shows("Pick a driver"))
 	clean("map " .. shape)
 
-	-- the pin's Warlocks one after the other
+	-- the pin's Warlocks in a list
+	M.script(pinOf("Tana"), "OnEnter")
+	eq("pin: the tip of several has how many and the lowest free price", table.concat(GameTooltip.lines, "/"), "3 drivers/from 20s")
+	local before2, whole = #pins(), f.map:GetHeight()
 	local hit2 = M.click(pinOf("Tana"))
-	eq("pin: a click shows the cheapest free one there", names(), "Tanb")
+	eq("pin: a click lists all who stand there, the cheapest free one first", names(), "Tanb, Tana, Tanc")
 	ok("pin: ... and books nobody", not W.ride and hit2 == pinOf("Tana") and not hit2.did)
-	ok("pin: its tip has the name, the place and the price", GameTooltip.lines[1] == "Tanb" and GameTooltip.lines[2] == W.PlaceLabel("Gadgetzan") and GameTooltip.lines[3] == W.Money(2000), table.concat(GameTooltip.lines, "/"))
-	M.click(pinOf("Tana")) eq("pin: the next click the next one", names(), "Tana")
-	M.click(pinOf("Tana")) eq("pin: then the busy one", names(), "Tanc")
-	M.click(pinOf("Tana")) eq("pin: and round again", names(), "Tanb")
+	ok("pin: ... under a smaller map with the same pins", f.map:GetHeight() < whole and #pins() == before2 and pinOf("Tana") == pinOf("Tanb") and pinOf("Tana").count.text == "3")
+	near("pin: ... still at their spots", pinOf("Orgy"), expect(1414, world(1454, 0.5, 0.6)))
+	equalBoxes("small map")
+	M.click(pinOf("Tana"))
+	ok("pin: the next click closes it, the map is whole again", #rows() == 0 and f.map:GetHeight() == whole and shows("Pick a driver"))
+	M.click(pinOf("Tana")) M.clickAt(expect(1414, world(1446, 0.2, 0.8)))
+	ok("pin: so does one beside it, and it opens no zone", #rows() == 0 and #f.panes == 2 and f.map:GetHeight() == whole)
+	M.click(pinOf("Orgy"))
+	ok("pin: one Warlock alone has the card, under the whole map", names() == "Orgy" and f.map:GetHeight() == whole and f.card:IsVisible())
+	eq("pin: its tip has the name, the place and the price", table.concat(GameTooltip.lines, "/"), "Orgy/" .. W.PlaceLabel("Orgrimmar") .. "/" .. W.Money(9000))
 
 	-- into Tanaris and out
 	M.clickAt(expect(1414, world(1446, 0.2, 0.8)))
 	eq("zoom: a click on a zone opens it", f.panes[1].mapID .. " " .. #f.panes, "1446 1")
-	ok("zoom: its name and Back show, and the row stays", shows("Tanaris") and button("Back") and names() == "Tanb")
+	ok("zoom: its name and Back show, and the row stays", shows("Tanaris") and button("Back") and names() == "Orgy")
 	near("zoom: the pin is on the exact spot", pinOf("Tanb"), expect(1446, world(1446, 0.515, 0.285)))
 	ok("zoom: only who is there has a pin", not pinOf("Orgy") and not f.me:IsVisible())
 	eq("zoom: its art has every tile", tiles(), 12)
+	ok("zoom: no continent's name or bar is left", not f.names[1]:IsVisible() and not f.names[2]:IsVisible() and not f.bar:IsVisible() and f.panes[1].x == 0 and f.panes[1].w == 348)
 	M.clickAt(expect(1446, world(9001, 0.5, 0.5)))
 	eq("zoom: a cave stays with its zone", f.panes[1].mapID, 1446)
 	M.clickAt(select(1, onScreen(20, 200)), select(2, onScreen(20, 200)), "RightButton")
@@ -483,8 +637,10 @@ M.click(pinOf("Orgy")) M.run(2)
 M.mouse = rows()[1].request M.script(M.mouse, "OnEnter") M.run(1)
 M.combat(true) M.run(1)
 ok("combat: a fight takes the secure button from the map too", not WuberRequestButton:IsVisible())
-M.click(pinOf("Tanb")) M.clickAt(expect(1414, world(1446, 0.2, 0.8)))
-eq("combat: pins and zones still work", names() .. " " .. f.panes[1].mapID, "Tanb 1446")
+M.click(pinOf("Tanb"))
+eq("combat: a pin's list still opens", names(), "Tanb, Tanc")
+M.clickAt(expect(1414, world(1446, 0.2, 0.8))) M.clickAt(expect(1414, world(1446, 0.2, 0.8)))
+eq("combat: ... and closes, and zones still work", names() .. " " .. f.panes[1].mapID, " 1446")
 M.click(button("Back")) M.click(pinOf("Orgy")) M.run(2)
 hit = M.click(rows()[1].request)
 ok("combat: Request works on the plain button", not hit.name and W.ride and W.ride.driverKey == "orgy", hit.name)
@@ -524,14 +680,342 @@ ok("game map: nothing is anchored to it or to the minimap", not anchored)
 ok("minimap: only the one button", #Minimap.kids == 1 and Minimap.kids[1] == WuberMinimapButton and not Minimap.hooks)
 clean("hidden map")
 
+---------------------------------------------------------------------------
+-- The Map tab: the list of those who stand together
+---------------------------------------------------------------------------
+
+start("MAGE")
+openMap()
+W.drivers = {}
+f = mapPage()
+local HERE = { mapID = 1446, x = 0.515, y = 0.285 }
+local function at(name, price, o)
+	local p = { mapID = HERE.mapID, x = HERE.x, y = HERE.y }
+	for k, v in pairs(o or {}) do p[k] = v end
+	return driver(name, price, p.dest or "Gadgetzan", p)
+end
+local function marked()
+	local t = {}
+	for _, r2 in ipairs(rows()) do
+		local mark = rawget(r2, "cheap") and M.visible(r2.cheap) or false
+		local rim = r2.surface.rim.parts[1].color[4] == 1
+		if mark ~= rim then t[#t + 1] = "mark without outline" end
+		if mark then t[#t + 1] = r2.name.text end
+	end
+	return table.concat(t, ", ")
+end
+at("Ana", 20000) at("Bea", 15000) at("Cyd", 27500, { state = "busy" }) at("Dan", 100, { state = "paused" })
+redraw()
+M.click(pinOf("Ana"))
+eq("list: free ones by price, then busy, then paused", names(), "Bea, Ana, Cyd, Dan")
+eq("list: the cheapest free one is marked, not the cheaper paused one", marked(), "Bea")
+ok("list: its heading says how many and where", shows("4 drivers \194\183 " .. W.PlaceLabel("Gadgetzan")))
+eq("list: Busy and Paused are said", rows()[3].state.text .. " " .. rows()[4].state.text, "Busy Paused")
+ok("list: ... and nobody else has a state", not rows()[1].state:IsVisible() and not rows()[2].state:IsVisible())
+do
+	local bad
+	for _, r2 in ipairs(rows()) do
+		local nameEnd = r2.name:GetLeft() + math.min(r2.name:GetWidth(), r2.name:GetStringWidth())
+		for _, m in ipairs({ r2.cheap, r2.state }) do
+			if m:IsVisible() and (m:GetLeft() < nameEnd or m:GetLeft() + math.min(m:GetWidth(), m.GetStringWidth and m.kind == "font" and m:GetStringWidth() or 999) > r2.price:GetRight() - r2.price:GetStringWidth()) then bad = r2.name.text end
+		end
+		if r2:GetBottom() < WuberFrame:GetBottom() + 14 then bad = "below the window: " .. r2.name.text end
+	end
+	ok("list: name, mark and price do not touch, and four rows fit", not bad, bad)
+end
+at("Eva", 15000) redraw()
+eq("list: at one price only the first one is marked", marked(), rows()[1].name.text)
+W.drivers.eva = nil
+at("Ana", 1000) redraw()
+eq("list: a new price moves the row and the mark", names() .. " / " .. marked(), "Ana, Bea, Cyd, Dan / Ana")
+do -- the list's order has its exceptions; the mark goes by the price that is said
+	local letDown, guild = W.LetDown, W.GuildRideWith
+	W.LetDown = function(k) return k == "ana" end redraw()
+	eq("list: one who let the player down is lower, but still the cheapest", names() .. " / " .. marked(), "Bea, Ana, Cyd, Dan / Ana")
+	W.LetDown = letDown
+	W.GuildRideWith = function(d) return d.key == "bea" end redraw()
+	eq("list: a guild ride is FREE, so it is the cheapest", rows()[2].price.text .. " / " .. marked(), "FREE / Bea")
+	W.GuildRideWith = guild
+end
+at("Ana", 1000, { ahead = 1 }) redraw()
+eq("list: one with a rider waiting is not free", names() .. " / " .. marked(), "Bea, Ana, Cyd, Dan / Bea")
+at("Ana", 1000, { state = "busy" }) at("Bea", 15000, { state = "busy" }) redraw()
+eq("list: nobody free, nobody marked", marked(), "")
+M.script(pinOf("Ana"), "OnEnter")
+eq("list: ... and the tip names no price", table.concat(GameTooltip.lines, "/"), "4 drivers/" .. W.PlaceLabel("Gadgetzan"))
+at("Ana", 20000) at("Bea", 15000) redraw()
+clean("list on the map")
+
+-- an open Warlock who can't take the player now says why, on both tabs (seen in the game: 99s without a word under a marked 1g 75s)
+do
+	local kept, waits = W.drivers, W.SeenWaiting
+	local function look() -- each row as "name price reason"
+		local t = {}
+		for i, r2 in ipairs(rows()) do t[i] = r2.name.text .. " " .. r2.price.text .. (r2.state:IsVisible() and " " .. r2.state.text or "") end
+		return table.concat(t, ", ")
+	end
+	local function both(name, want2, tip)
+		for _, tab in ipairs({ "Ride", "Map" }) do
+			UI.SelectTab(tab) M.run(1)
+			if tab == "Map" and not f.list:IsVisible() then M.click(pinOf("Ana")) end
+			eq(name .. " (" .. tab .. ")", look(), want2)
+			M.script(rows()[3], "OnEnter")
+			ok(name .. " (" .. tab .. "): the tip says it too", table.concat(GameTooltip.lines, "/"):find(tip, 1, true), table.concat(GameTooltip.lines, "/"))
+			local c1, c3 = rows()[1].price.color, rows()[3].price.color
+			ok(name .. " (" .. tab .. "): its price is dimmer, not the others'", (c1[4] or 1) == 1 and c3[4] < 0.8 and c3[4] >= 0.5)
+			local s2 = rows()[3].state.color
+			ok(name .. " (" .. tab .. "): not in Busy's red", s2[2] > 0.6)
+		end
+		eq(name .. ": the mark stays with the cheapest free one", marked(), "Ana")
+	end
+	W.drivers = {}
+	at("Ana", 17500) at("Bea", 20000) at("Cyd", 9900, { ahead = 1 })
+	both("reason: one waiting", "Ana 1g 75s, Bea 2g, Cyd 99s 1 waiting", "1 waiting")
+	at("Cyd", 9900, { seats = 0 })
+	both("reason: a full group", "Ana 1g 75s, Bea 2g, Cyd 99s Group full", "Group full")
+	at("Cyd", 9900, { seats = 0, ahead = 1, queue = 2 })
+	both("reason: both", "Ana 1g 75s, Bea 2g, Cyd 99s 3 waiting", "3 waiting")
+	at("Cyd", 9900)
+	W.SeenWaiting = function(k) return k == "cyd" and 2 or 0 end
+	both("reason: riders this player saw waiting", "Ana 1g 75s, Bea 2g, Cyd 99s 2 waiting", "2 waiting")
+	at("Cyd", 0, { seats = 0 }) redraw()
+	ok("reason: FREE keeps its colour, dimmed", rows()[3].price.text == "FREE" and rows()[3].price.color[3] == 1 and rows()[3].price.color[1] < 0.5 and rows()[3].price.color[4] < 1)
+	-- any drivers at all: a reason exactly where one can't take the player
+	local seed, wrong, with, without = 11, nil, 0, 0
+	local function rnd(n) seed = (seed * 1103 + 12345) % 2147483647 return math.floor(seed / 7) % n + 1 end
+	local seenW = {}
+	W.SeenWaiting = function(k) return seenW[k] or 0 end
+	for i = 1, 200 do
+		W.drivers = {}
+		for j = 1, 6 do
+			local n2 = "Lock" .. j
+			seenW[n2:lower()] = rnd(4) == 1 and rnd(3) or nil
+			at(n2, rnd(5) * 1000, { state = ({ "open", "open", "open", "busy", "paused" })[rnd(5)], ahead = rnd(3) == 1 and 1 or 0, queue = rnd(4) == 1 and rnd(5) or 0 })
+			local d = W.drivers[n2:lower()]
+			d.seats = ({ 0, 1, 4 })[rnd(3)]
+			if rnd(4) == 1 then d.seats = nil end
+			if rnd(8) == 1 then d.ahead, d.queue = nil, nil end
+		end
+		UI.SelectTab(i % 2 == 0 and "Ride" or "Map") UI.RefreshNow()
+		if i % 2 == 1 and not f.list:IsVisible() then M.click(pins()[1]) end
+		for _, r2 in ipairs(rows()) do
+			local says, held = r2.state:IsVisible() and r2.state.text ~= "", W.FreeStanding(r2.driver) ~= 0
+			if held then with = with + 1 else without = without + 1 end
+			if says ~= held or (r2.price.color[4] < 1) ~= held then wrong = i .. " " .. r2.name.text .. " " .. W.FreeStanding(r2.driver) .. " " .. r2.state.text end
+		end
+	end
+	ok("reason: 200 random lists: a reason exactly where one is not free (" .. with .. ", " .. without .. " free)", not wrong and with > 300 and without > 100, wrong)
+	W.drivers, W.SeenWaiting, M.mouse = kept, waits, nil
+	UI.SelectTab("Map") redraw()
+	if not f.list:IsVisible() then M.click(pinOf("Ana")) end
+	clean("reason")
+end
+
+-- names twice, and a title of their own
+W.drivers.bea.service, W.drivers.ana.service = "Bea", "Swift Rides" redraw()
+M.script(rows()[1], "OnEnter")
+eq("tip: the name is said once", table.concat(GameTooltip.lines, "/"), "Bea")
+M.script(rows()[2], "OnEnter")
+eq("tip: a title of their own is said", table.concat(GameTooltip.lines, "/"), "Ana/Swift Rides")
+UI.SelectTab("Ride") M.run(1)
+M.script(rows()[1], "OnEnter")
+eq("tip: so on the Ride tab", table.concat(GameTooltip.lines, "/"), "Bea")
+UI.SelectTab("Map") M.run(1)
+eq("list: it is still open after a look at another tab", names(), "Bea, Ana, Cyd, Dan")
+
+-- coming and going
+at("Abe", 30000, { x = HERE.x + 0.001 }) redraw()
+eq("spot: a newcomer joins the list", names(), "Bea, Ana, Abe, Cyd, Dan")
+at("Far", 1, { x = 0.6, y = 0.8 }) redraw()
+ok("spot: one elsewhere does not", names() == "Bea, Ana, Abe, Cyd, Dan" and pinOf("Far") ~= pinOf("Ana"))
+for _, k in ipairs({ "abe", "bea", "cyd", "dan" }) do W.drivers[k] = nil end redraw()
+ok("spot: one is left: the card, under the whole map", names() == "Ana" and f.card:IsVisible() and not f.list:IsVisible() and f.map:GetHeight() > 300)
+at("Bea", 15000) redraw()
+eq("spot: (the card stays when another comes)", names(), "Ana")
+M.click(pinOf("Ana")) eq("spot: a click lists both", names(), "Bea, Ana")
+W.drivers.ana, W.drivers.bea = nil, nil at("Newt", 5) redraw()
+ok("spot: all have left: it closes, also when somebody else came", #rows() == 0 and f.map:GetHeight() > 300)
+-- a row of Warlocks each near the next: opening, a new price and a newcomer part nobody
+W.drivers = {}
+for i, n in ipairs({ "Una", "Vic", "Wim", "Xia" }) do at(n, i * 1000, { x = 0.3 + i * 0.028 }) end
+UI.Toggle(false) UI.Toggle(true)
+ui.mapPath = { 1446 } redraw()
+local function together() local t = {} for _, p in ipairs(pins()) do local n = {} for _, d in ipairs(p.list) do n[#n + 1] = d.name end table.sort(n) t[#t + 1] = table.concat(n, "+") end table.sort(t) return table.concat(t, " ") end
+local shared = together()
+ok("spot: (some share a pin, some do not)", shared:find("+", 1, true) and #pins() > 1, shared)
+for _, p in ipairs(pins()) do if #p.list > 1 then M.click(p) break end end redraw()
+eq("spot: opening the list changes nobody's pin", together(), shared)
+local listed = #rows()
+W.drivers.wim.price, W.drivers.una.price = 1, 90000 redraw()
+eq("spot: nor does a new price", together() .. " " .. #rows(), shared .. " " .. listed)
+at("Zed", 5, { x = 0.3 + 3 * 0.028 - 0.005 }) redraw()
+ok("spot: nor a newcomer", (together():gsub("%+Zed", "")) == shared and together() ~= shared, together())
+M.click(button("Back"))
+ok("spot: another map closes the list", #rows() == 0 and #f.panes == 2)
+clean("spot")
+
+-- places far apart under one pin of the continents
+W.drivers = {}
+at("Ana", 100) at("Bea", 200, { dest = "Tanaris", x = 0.52 }) redraw()
+if not W.SamePlace("Gadgetzan", "Tanaris") then
+	M.click(pinOf("Ana"))
+	ok("places: two places under one pin: each row tells its own", rows()[1].place:IsVisible() and rows()[1].place.text == W.PlaceLabel("Gadgetzan") and rows()[2].place.text == W.PlaceLabel("Tanaris"))
+	ok("places: ... and the heading names none", f.list.title.text == "2 drivers", f.list.title.text)
+	M.click(pinOf("Ana"))
+end
+
+-- more than four
+W.drivers = {}
+for i = 1, 7 do at("Lock" .. i, i * 1000) end redraw()
+M.click(pinOf("Lock1")) M.mouse = nil M.run(2)
+local function inView()
+	local t, s2 = {}, f.list.scroll
+	for _, r2 in ipairs(rows()) do if r2:GetTop() <= s2:GetTop() + 0.5 and r2:GetBottom() >= s2:GetBottom() - 0.5 then t[#t + 1] = r2.name.text end end
+	return table.concat(t, ", ")
+end
+eq("scroll: four rows fit", inView(), "Lock1, Lock2, Lock3, Lock4")
+local function over(r2) M.mouse = r2.request M.script(M.mouse, "OnEnter") M.run(1) end
+over(rows()[2])
+ok("scroll: (the secure button is up)", WuberRequestButton:IsVisible() and WuberRequestButton.pill == rows()[2].request)
+M.script(WuberRequestButton, "OnMouseWheel", -1)
+eq("scroll: the wheel moves a whole row, also over the secure button", inView(), "Lock2, Lock3, Lock4, Lock5")
+ok("scroll: ... and takes the secure button away", not WuberRequestButton:IsVisible())
+for _ = 1, 9 do ui.onWheel(-1) end
+eq("scroll: down to the last one, no further", inView(), "Lock4, Lock5, Lock6, Lock7")
+hit, did = M.click(rows()[7].request)
+ok("scroll: Request asks the one on that row", hit.name == "WuberRequestButton" and did and did:find("^/w Lock7 "), did)
+W.ClearRide() M.mouse = nil UI.SelectTab("Map") M.run(30)
+for _, d in pairs(W.drivers) do d.heard, d.at, d.last = M.now, M.now, M.now end redraw()
+-- another spot's list begins at its top, and no button is left lying where the last row was
+for i = 1, 6 do at("Far" .. i, i * 1000, { x = 0.7, y = 0.8 }) end redraw()
+for _ = 1, 9 do ui.onWheel(-1) end
+over(rows()[6])
+pinOf("Far1").scripts.OnClick(pinOf("Far1"), "LeftButton")
+eq("scroll: another list begins at its top", inView(), "Far1, Far2, Far3, Far4")
+ok("scroll: ... with no button left outside it", not WuberRequestButton:IsVisible())
+M.mouse = nil
+clean("scroll")
+
+-- the order changes under the pointer, out of combat and in it
+over(rows()[1])
+sent = nil
+at("Quick", 1, { x = 0.7, y = 0.8 }) UI.RefreshNow()
+eq("order: (another driver is under the pointer)", rows()[1].name.text, "Quick")
+req = rows()[1].request
+sent = press()
+ok("order: a click that very moment asks nobody", sent == "" and not W.ride, sent)
+M.run(2)
+sent = press()
+ok("order: once it could be read, the one who is shown", sent:find("^/w Quick ") and W.ride and W.ride.driverKey == "quick", sent)
+W.ClearRide() M.mouse = nil UI.SelectTab("Map") M.run(30)
+for _, d in pairs(W.drivers) do d.heard, d.at, d.last = M.now, M.now, M.now end redraw()
+over(rows()[2])
+M.combat(true) M.run(1)
+ok("combat: a fight takes the secure button from the list", not WuberRequestButton:IsVisible())
+at("Quick", 99999, { x = 0.7, y = 0.8 }) UI.RefreshNow()
+req = rows()[1].request
+press()
+ok("combat: a row that just changed asks nobody", not W.ride and rows()[1].name.text == "Far1")
+for _ = 1, 3 do ui.onWheel(-1) end M.run(2)
+local want = rows()[4].name.text
+hit = M.click(rows()[4].request)
+ok("combat: Request asks the one on that row", not hit.name and W.ride and W.ride.driver == want, W.ride and W.ride.driver)
+W.ClearRide() UI.SelectTab("Map") M.run(1)
+M.combat(false) M.run(2) M.mouse = nil
+clean("list in combat")
+
+-- anything at all, over and over: the secure button lies only over a row that shows, for its driver, and the mark is true
+do
+	local seed = 7
+	local function rnd(n) seed = (seed * 1103 + 12345) % 2147483647 return math.floor(seed / 7) % n + 1 end
+	W.drivers = {}
+	local fight, bad, asked2, up = false, nil, 0, 0
+	local function hover() -- (the pointer stands still: what comes under it gets it)
+		for _ = 1, 3 do
+			local x, y = M.cursor[1], M.cursor[2]
+			local b = M.top(x, y)
+			if b == M.mouse then return end
+			if M.mouse then M.script(M.mouse, "OnLeave") end
+			M.mouse = b
+			if b then M.script(b, "OnEnter") end
+		end
+	end
+	local function check(what)
+		local b, list2 = WuberRequestButton, f.list
+		if b:IsVisible() then
+			up = up + 1
+			local r2 = b.pill.parent
+			local l1, b1 = M.rect(b) local l2, b2, w2, h2 = M.rect(b.pill)
+			if not b.pill:IsVisible() or b.pill.ask.key ~= r2.driver.key or r2.name.text ~= W.drivers[r2.driver.key].name then bad = what .. ": armed for another" end
+			if math.abs(l1 - l2) > 0.2 or math.abs(b1 - b2) > 0.2 then bad = what .. ": not over its row" end
+			if r2.low and (r2:GetTop() > list2.scroll:GetTop() + 0.5 or r2:GetBottom() < list2.scroll:GetBottom() - 0.5) then bad = what .. ": over a row out of sight" end
+		end
+		local low, who = nil, 0
+		for _, r2 in ipairs(rows()) do
+			local d = r2.driver
+			if r2.low and W.FreeStanding(d) == 0 then low = math.min(low or 1e9, d.price) end
+		end
+		for _, r2 in ipairs(rows()) do
+			if r2.low and r2.cheap:IsVisible() then
+				who = who + 1
+				if W.FreeStanding(r2.driver) ~= 0 or r2.driver.price ~= low then bad = what .. ": a false mark" end
+			end
+		end
+		if who ~= (low and 1 or 0) then bad = what .. ": " .. who .. " marks" end
+	end
+	for i = 1, 1500 do
+		local k, name = rnd(12), "Lock" .. rnd(8)
+		local o = rnd(2) == 1 and {} or { x = 0.7, y = 0.8 }
+		if rnd(4) == 1 then o.state = ({ "busy", "paused" })[rnd(2)] end
+		if k <= 5 then at(name, rnd(6) * 1000, o) UI.RefreshNow()
+		elseif k == 6 then W.drivers[name:lower()] = nil UI.RefreshNow()
+		elseif k == 7 then if ui.onWheel then ui.onWheel(rnd(2) == 1 and 1 or -1) end
+		elseif k == 8 then local p = pins()[rnd(3)] if p then p.scripts.OnClick(p, "LeftButton") end
+		elseif k == 9 then
+			local r2 = rows()[rnd(6)]
+			if r2 then M.cursor = { middle(r2.request) } end
+		elseif k == 10 then if rnd(4) == 1 then fight = not fight M.combat(fight) end
+		else M.run(rnd(2)) end
+		check("step " .. i)
+		if M.cursor then hover() check("hover " .. i) end
+		if M.cursor and rnd(5) == 1 then
+			local b = M.top(M.cursor[1], M.cursor[2])
+			local r2 = b and (b.pill and b.pill.parent or b.parent)
+			if r2 and rawget(r2, "request") then
+				local shown = r2.name.text
+				M.script(b, "PreClick", "LeftButton", false)
+				local text = b.attrs.macrotext or ""
+				M.script(b, "OnClick", "LeftButton", false) M.script(b, "PostClick", "LeftButton", false)
+				if text ~= "" and not text:find("^/w " .. shown .. " ") then bad = "click " .. i .. ": " .. text .. " on " .. shown end
+				if W.ride then
+					asked2 = asked2 + 1
+					if W.ride.driver ~= shown then bad = "click " .. i .. ": asked " .. W.ride.driver .. ", shown " .. shown end
+					W.ClearRide() UI.SelectTab("Map")
+				end
+			end
+		end
+		if bad then break end
+	end
+	if fight then M.combat(false) end
+	ok("fuzz: 1500 steps: the button, the row and the mark always agree", not bad, bad)
+	ok("fuzz: (the secure button was up " .. up .. " times, " .. asked2 .. " rides asked for)", up > 50 and asked2 > 10)
+	M.mouse, M.cursor = nil, nil
+	clean("fuzz")
+end
+
 -- a client that knows less
 for _, o in ipairs({ "noart", "noworld", "noat" }) do
 	start("MAGE")
 	openMap({ [o] = true })
 	f = mapPage()
 	ok(o .. ": both continents still show", #f.panes == 2 and #pins() > 0 or o == "noworld")
+	ok(o .. ": ... in equal boxes, named", f.panes[1].w == f.panes[2].w and f.panes[1].h == f.panes[2].h and f.names[1]:IsVisible() and f.names[2]:GetText() == "Eastern Kingdoms")
 	if o == "noart" then
-		eq("noart: pins on plain glass", tiles(), 0)
+		ok("noart: pins on plain sea", tiles() > 2)
+		equalBoxes("noart")
+		local file
+		for _, t in ipairs(f.tiles) do if t:IsVisible() and t.file ~= "color" then file = t.file end end
+		ok("noart: ... with no picture asked for", not file, file)
 		near("noart: ... at their spots", pinOf("Orgy"), expect(1414, world(1454, 0.5, 0.6)))
 	elseif o == "noat" then
 		M.clickAt(expect(1414, world(1446, 0.2, 0.8)))
