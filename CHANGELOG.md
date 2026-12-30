@@ -2,6 +2,11 @@
 
 Each version's part of this file becomes the text of its release on GitHub.
 
+## 1.1.2
+
+**New**
+- A new icon for the AddOns list and the minimap button, in the same style as the window
+
 ## 1.1.1
 
 **Fixes**
