@@ -611,7 +611,8 @@ local function equalBoxes(name)
 		local g = M.maps[p.mapID]
 		scales[i] = p.w / ((p.u1 - p.u0) * (g[5] - g[6]))
 		if math.abs(p.h / ((p.v1 - p.v0) * (g[7] - g[8])) / scales[i] - 1) > 0.0001 then off = p.mapID .. " stretched" end
-		if p.art and (p.u0 < 0.0199 or p.u1 > 0.9801 or p.v0 < 0.0199 or p.v1 > 0.9451) then off = p.mapID .. " shows the art's black edge" end
+		if p.art and (p.u0 < 0.0199 or p.u1 > 0.9801 or p.v0 < 0.0199 or p.v1 > 0.9901) then off = p.mapID .. " shows the art's black edge" end
+		if p.art and p.v1 < 0.975 then off = p.mapID .. " cuts the southern coast off" end
 		for _, place in ipairs(W.PLACES) do
 			local c, wx, wy = W.PlaceWorld(place)
 			local u, v = (g[5] - (wy or 0)) / (g[5] - g[6]), (g[7] - (wx or 0)) / (g[7] - g[8])
@@ -640,7 +641,8 @@ end
 local function artAt(p, u, v)
 	local m = mapPage()
 	local x, y = onScreen(p.x + (u - p.u0) / (p.u1 - p.u0) * p.w, p.y + (v - p.v0) / (p.v1 - p.v0) * p.h)
-	for _, t in ipairs(m.tiles) do
+	for n = #m.tiles, 1, -1 do -- (the last laid is on top)
+		local t = m.tiles[n]
 		local l, b, w, h = M.rect(t)
 		if t:IsVisible() and x >= l and x <= l + w and y >= b and y <= b + h then
 			local i = t.file - p.mapID * 100 - 1
@@ -688,7 +690,10 @@ for _, shape in ipairs({ "fields", "getxy" }) do
 				local ax, ay = artAt(p, u, v)
 				if far > 13.5 and ax then bare = "art outside the corner" end
 				if far < 10.5 and not ax then wrong = "no art at " .. px .. " " .. py end
-				if ax and (math.abs(ax - u * 1002) > 0.5 or math.abs(ay - v * 668) > 0.5) then wrong = ("%d %.3f %.3f: %s %s"):format(p.mapID, u, v, ax, ay) end
+				-- below, sea from elsewhere covers the art's black spikes; the coast itself (u 0.345..0.608, down to 0.965) stays
+				local sea = v > 0.9655 or (v > 0.945 and (u < 0.345 or u > 0.608))
+				if ax and ay > (sea and 0.945 or 0.9656) * 668 then wrong = ("%d %.3f %.3f: a black spike"):format(p.mapID, u, v) end
+				if ax and (math.abs(ax - u * 1002) > 0.5 or (not sea and math.abs(ay - v * 668) > 0.5)) then wrong = ("%d %.3f %.3f: %s %s"):format(p.mapID, u, v, ax, ay) end
 			end end
 		end
 		ok("map: ... fills both halves, each spot in its place", not wrong, wrong)

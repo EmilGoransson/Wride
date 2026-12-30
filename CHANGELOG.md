@@ -10,6 +10,7 @@ Each version's part of this file becomes the text of its release on GitHub.
 - `/wyft <place>` shows the list during and after a ride
 - The Wyft window comes to the front when you open the world map
 - No more error on the Map tab with a Warlock near the edge of a continent
+- The Map tab shows the whole southern coast of both continents
 - Two raincheck offers are shown one after the other
 - The Glass setting is kept after a reload
 - Warlocks: no invisible Advertise button, and rainchecks have their own button

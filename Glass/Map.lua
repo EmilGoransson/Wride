@@ -20,7 +20,13 @@ local STEP, SHOWN = Ride.LOW + 6, 4 -- a row of the list with its gap; how many 
 local PIN, NEAR = 16, 15 -- pins closer than NEAR share one
 local NAME, CORNER = 24, 12 -- the room of the continents' names over their maps; the radius of the panel's corners (G.Box)
 -- the game's continent art has a black, ragged edge: these shares of it are never shown
-local RIM = { left = 0.02, right = 0.02, top = 0.02, bottom = 0.055 }
+local RIM = { left = 0.02, right = 0.02, top = 0.02, bottom = 0.01 }
+-- ... but below, its spikes stand as high as the southern coasts, which end at 0.965. So there it is covered with open sea from elsewhere
+-- in the same art: { u0, v0, u1, v1, the v of the sea that is laid there }, for each continent
+local COVER = {
+	[1] = { { 0, 0.945, 0.345, 0.9655, 0.905 }, { 0.608, 0.945, 1, 0.9655, 0.905 }, { 0, 0.9655, 1, 1, 0.02 } },
+	[0] = { { 0, 0.945, 0.345, 0.9655, 0.905 }, { 0.608, 0.945, 1, 0.9655, 0.905 }, { 0, 0.9655, 0.55, 1, 0.02 }, { 0.55, 0.9655, 1, 1, 0.905 } },
+}
 local TINT, SEA = { 0.50, 0.58, 0.72 }, { 0.15, 0.19, 0.25 } -- the art's (dim and cool, so the pins stand out); the sea where there is none
 
 ---------------------------------------------------------------------------
@@ -31,8 +37,8 @@ local TINT, SEA = { 0.50, 0.58, 0.72 }, { 0.15, 0.19, 0.25 } -- the art's (dim a
 -- game does not list the continents; name: when it does not say one
 local ORDER = { 1, 0 }
 local CONT = {
-	[1] = { land = { -9800, -7700, 11100, 4200 }, map = 1414, name = "Kalimdor" },
-	[0] = { land = { -15000, -8000, 10400, 3200 }, map = 1415, name = "Eastern Kingdoms" },
+	[1] = { land = { -10900, -7700, 11100, 4200 }, map = 1414, name = "Kalimdor" },
+	[0] = { land = { -15200, -8000, 10400, 3200 }, map = 1415, name = "Eastern Kingdoms" },
 }
 local AZEROTH, CONTINENT, ZONE, MARGIN = 947, 2, 3, 250
 
@@ -251,12 +257,13 @@ end
 ---------------------------------------------------------------------------
 
 -- one piece of the picture: a file (none: plain sea), where on the panel, and its texture's edges
-local function layTile(f, n, file, x, y, w, h, l, r, t, b)
+local function layTile(f, n, over, file, x, y, w, h, l, r, t, b)
 	local tile = f.tiles[n]
 	if not tile then
 		tile = f.map:CreateTexture(nil, "BORDER", nil, 0) -- (under the panel's bright rim)
 		f.tiles[n] = tile
 	end
+	tile:SetDrawLayer("BORDER", over and 1 or 0)
 	if file then
 		tile:SetTexture(file)
 		tile:SetTexCoord(l, r, t, b)
@@ -290,21 +297,29 @@ local function layArt(f)
 		if a then
 			local art = p.art ~= nil
 			local kx, ky = p.w / (p.u1 - p.u0) / a.w, p.h / (p.v1 - p.v0) / a.h -- panel units for one of the art's pixels
-			for i, file in ipairs(a.files) do
-				local tx, ty = (i - 1) % a.cols * a.tw, math.floor((i - 1) / a.cols) * a.th
-				-- the tile on the panel, before it is cut
-				local left, top = p.x + (tx - p.u0 * a.w) * kx, p.y + (ty - p.v0 * a.h) * ky
-				local right, bottom = left + math.min(a.tw, a.w - tx) * kx, top + math.min(a.th, a.h - ty) * ky
-				if not art then left, top, right, bottom = p.x, p.y, p.x + p.w, p.y + p.h end
-				for _, band in ipairs(rows) do
-					local l, r = math.max(left, p.x, band[3]), math.min(right, p.x + p.w, INNER - band[3])
-					local t, b = math.max(top, p.y, band[1]), math.min(bottom, p.y + p.h, band[2])
-					if r - l > 0.01 and b - t > 0.01 then
-						n = n + 1
-						layTile(f, n, art and file or nil, l, t, r - l, b - t,
-							(l - left) / kx / a.tw, (r - left) / kx / a.tw, (t - top) / ky / a.th, (b - top) / ky / a.th)
+			-- the art within x0..x1, y0..y1 of the panel, moved down by so many of its pixels
+			local function lay(x0, y0, x1, y1, down, over)
+				for i, file in ipairs(a.files) do
+					local tx, ty = (i - 1) % a.cols * a.tw, math.floor((i - 1) / a.cols) * a.th
+					-- the tile on the panel, before it is cut
+					local left, top = p.x + (tx - p.u0 * a.w) * kx, p.y + (ty + down - p.v0 * a.h) * ky
+					local right, bottom = left + math.min(a.tw, a.w - tx) * kx, top + math.min(a.th, a.h - ty) * ky
+					if not art then left, top, right, bottom = x0, y0, x1, y1 end
+					for _, band in ipairs(rows) do
+						local l, r = math.max(left, x0, band[3]), math.min(right, x1, INNER - band[3])
+						local t, b = math.max(top, y0, band[1]), math.min(bottom, y1, band[2])
+						if r - l > 0.01 and b - t > 0.01 then
+							n = n + 1
+							layTile(f, n, over, art and file or nil, l, t, r - l, b - t,
+								math.max(0, (l - left) / kx / a.tw), math.min(1, (r - left) / kx / a.tw), math.max(0, (t - top) / ky / a.th), math.min(1, (b - top) / ky / a.th))
+						end
 					end
 				end
+			end
+			lay(p.x, p.y, p.x + p.w, p.y + p.h, 0)
+			for _, c in ipairs(art and p.name and COVER[p.cont] or {}) do
+				lay(math.max(p.x, p.x + (c[1] - p.u0) * a.w * kx), math.max(p.y, p.y + (c[2] - p.v0) * a.h * ky),
+					math.min(p.x + p.w, p.x + (c[3] - p.u0) * a.w * kx), math.min(p.y + p.h, p.y + (c[4] - p.v0) * a.h * ky), (c[2] - c[5]) * a.h, true)
 			end
 		end
 	end
