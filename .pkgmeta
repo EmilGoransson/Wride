@@ -1,5 +1,7 @@
 package-as: WyftLight
+manual-changelog: CHANGELOG.md
 ignore:
   - README.md
+  - CHANGELOG.md
   - tools
   - docs

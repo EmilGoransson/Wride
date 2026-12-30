@@ -15,6 +15,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Install Lua 5.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+      # a failed test stops the release
+      - name: Run the tests
+        run: |
+          lua5.1 tools/test.lua
+          lua5.1 tools/test_import.lua
+          lua5.1 tools/test_glass.lua
+      # the release says what CHANGELOG.md has under "## <version>"; nothing there stops the release
+      - name: Take this version's notes
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{p=($2==v); next} p' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md has no notes for $GITHUB_REF_NAME"; exit 1; }
+          mv notes.md CHANGELOG.md
       - uses: BigWigsMods/packager@v2
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
