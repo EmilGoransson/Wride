@@ -45,6 +45,7 @@ end
 
 local function search(text, final)
 	text = (W.Str(text) or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local old = ui.filter or {}
 	if text == "" then
 		ui.filter = nil
 	elseif not (ui.filter and ui.filter.key and ui.filter.text == text) then
@@ -55,7 +56,9 @@ local function search(text, final)
 		ui.filter = { place = name, text = text }
 		if final and name and W.db then W.db.lastDest = name end
 	end
-	ui.searched = true
+	-- the list goes to its top for another search only: the press on Request that leaves the field "searches" the same once more
+	local new = ui.filter or {}
+	if new.text ~= old.text or new.place ~= old.place or new.key ~= old.key then ui.searched = true end
 	UI.Refresh()
 end
 -- /wyft <place>
@@ -90,6 +93,15 @@ local function reasonOf(d)
 	return nil
 end
 
+-- What keeps the player from asking them (Sec.requestBlock: the button is dead then), in a word or two
+local BLOCK = W.LWords(function() return { here = W.L["You're here"], active = W.L["On a ride"], group = W.L["In a group"], offline = W.L["Offline"] } end)
+-- the tag by a driver's name and its colour, or nil: the player can ask them and be taken at once
+local function tagOf(d)
+	local word = BLOCK[Sec.requestBlock(d.key) or ""]
+	if word then return word, "muted" end
+	return reasonOf(d)
+end
+
 -- what there is to know of a driver, as a tip on owner; lines: said first
 function Mod.Tip(owner, d, lines)
 	lines = lines or {}
@@ -100,13 +112,15 @@ function Mod.Tip(owner, d, lines)
 	if d.state == "busy" and d.onCall then lines[#lines + 1] = W.L["Busy · crew on call: a short extra wait"]
 	elseif d.state == "busy" and (d.queue or 0) > 0 then lines[#lines + 1] = W.Lf("Busy · %s waiting", d.queue)
 	elseif reasonOf(d) then lines[#lines + 1] = { reasonOf(d) } end
+	local block = Sec.requestBlock(d.key)
+	if BLOCK[block or ""] then lines[#lines + 1] = Sec.BLOCK_TEXT[block] end
 	if d.heard and now() - d.heard > 130 then lines[#lines + 1] = W.Lf("heard %s", W.Ago(now() - d.heard)) end
 	T.TipShow(owner, d.who, lines, "ANCHOR_RIGHT")
 end
 local function rowTip(row) if row.driver then Mod.Tip(row, row.driver) end end
 
 -- low: the Map tab's row, with room for the Cheapest mark beside the name
-local STATE = 92 -- the most room of the reason a Warlock can't take the player
+local STATE = 92 -- the most room of a tag's words
 local function newRow(body, low)
 	local r = G.Box(body, INNER, low and LOW or ROW)
 	r.low = low
@@ -125,13 +139,15 @@ local function newRow(body, low)
 	T.Fit(r.place, 170)
 	r.price = T.Text(r, "body", "white", "RIGHT", "bold")
 	T.Fit(r.price, 66)
-	r.state = T.Text(r, "caption", "red", "RIGHT", "medium")
-	r.state:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -104, 10)
+	r.tag = CreateFrame("Frame", nil, r)
+	r.tag:SetSize(60, 16)
+	r.tag.surface = T.Surface(r.tag, "muted", 0.92, 8, true)
+	r.state = T.Text(r.tag, "caption", "ink", "CENTER", "bold")
+	r.state:SetPoint("CENTER")
 	T.Fit(r.state, STATE)
 	r.request = G.Button(r, low and 74 or 86, low and 30 or 34, "main", W.L["Request"])
 	r.request:SetPoint("RIGHT", r, "RIGHT", low and -8 or -10, 0)
 	if low then
-		r.state:SetJustifyH("LEFT")
 		r.cheap = CreateFrame("Frame", nil, r)
 		r.cheap:SetSize(60, 16)
 		T.Surface(r.cheap, "accent", 0.92, 8, true)
@@ -149,48 +165,52 @@ end
 
 local function widthOf(fs, most) return math.min(most, math.ceil(W.Num(fs:GetStringWidth()) or most)) end
 
-local function lay(r, danger, state)
+-- The tag (state, or the Cheapest mark of a low row) stands beside the name; under it, when the name would not be whole beside it.
+-- Danger and the place are on the lower line. right: where the button begins, from the right edge
+local function lay(r, right, danger, state, colour, cheapest, place)
+	cheapest = cheapest and state == nil
 	r.price:ClearAllPoints()
-	r.price:SetPoint("RIGHT", r, "RIGHT", -104, state and 8 or 0)
-	r.state:SetShown(state ~= nil)
+	r.price:SetPoint("RIGHT", r, "RIGHT", -right, 0)
 	r.state:SetText(state)
-	local x = 12 + (danger and r.dangerWide + 6 or 0)
-	r.danger:SetShown(danger)
-	r.place:ClearAllPoints()
-	r.place:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x, 10)
-	T.Fit(r.place, math.min(182, INNER - 104 - (state and widthOf(r.state, STATE) + 8 or 0)) - x) -- (the state is on the same line)
-end
+	r.tag:SetShown(state ~= nil)
+	if state then r.tag.surface:SetColor(colour, 0.92) end
+	if r.cheap then r.cheap:SetShown(cheapest) end
+	local mark = state and r.tag or cheapest and r.cheap or nil
+	local wide = mark and widthOf(mark == r.tag and r.state or r.cheap.text, STATE) + 14 or 0
+	if mark then mark:SetWidth(wide) end
 
--- The low row: the Cheapest mark or the state stands beside the name; Danger, and the place where it is told, under it.
-local function layLow(r, danger, state, cheapest, place)
-	local y = (danger or place) and 9 or 0
+	local room = INNER - right - widthOf(r.price, 66) - 8 - 12
+	T.Fit(r.name, room)
+	local named = widthOf(r.name, room)
+	local under = mark ~= nil and named + 8 + wide > room
+	local two = not r.low or danger or place or under -- (two lines)
+	r.name:ClearAllPoints()
+	if r.low then r.name:SetPoint("LEFT", r, "LEFT", 12, two and 9 or 0)
+	else r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -10) end
+
+	local x, low = 12, r.low and 5 or 9
 	r.danger:SetShown(danger)
 	r.danger:ClearAllPoints()
-	r.danger:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 12, 5)
-	local x = 12 + (danger and r.dangerWide + 6 or 0)
-	r.place:SetShown(place)
-	r.place:ClearAllPoints()
-	r.place:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x, 6)
-	T.Fit(r.place, 182 - x)
-	r.price:ClearAllPoints()
-	r.price:SetPoint("RIGHT", r, "RIGHT", -90, 0)
-
-	local mark, wide = nil, 0
-	r.state:SetShown(state ~= nil)
-	r.state:SetText(state)
-	r.cheap:SetShown(cheapest)
-	if cheapest then
-		mark, wide = r.cheap, widthOf(r.cheap.text, 84) + 14
-		mark:SetWidth(wide)
-	elseif state then mark, wide = r.state, widthOf(r.state, STATE) end
-	local room = INNER - 90 - widthOf(r.price, 66) - 8 - 12 - (mark and wide + 8 or 0)
-	T.Fit(r.name, room)
-	r.name:ClearAllPoints()
-	r.name:SetPoint("LEFT", r, "LEFT", 12, y)
+	r.danger:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x, low)
+	if danger then x = x + r.dangerWide + 6 end
 	if mark then
 		mark:ClearAllPoints()
-		mark:SetPoint("LEFT", r, "LEFT", 12 + widthOf(r.name, room) + 8, y)
+		if under then
+			mark:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x, low)
+			x = x + wide + 6
+		elseif r.low then mark:SetPoint("LEFT", r, "LEFT", 12 + named + 8, two and 9 or 0)
+		else mark:SetPoint("TOPLEFT", r, "TOPLEFT", 12 + named + 8, -10) end
 	end
+	r.place:SetShown(place)
+	r.place:ClearAllPoints()
+	r.place:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x, low + 1)
+	local left = 12 + room - x
+	if place and left < 60 then -- (a full lower line: the price makes way for it)
+		left = INNER - right - x
+		r.price:SetPoint("RIGHT", r, "RIGHT", -right, 9)
+	end
+	T.Fit(r.place, math.max(20, left))
+
 	r.surface:SetColor(cheapest and "accent" or "white", cheapest and 0.16 or 0.06)
 	r.surface.rim:SetColor(cheapest and "accent" or "white", cheapest and 1 or 0.22)
 end
@@ -206,11 +226,9 @@ local function drawDriver(r, d, cheapest, place)
 	r.driver = d
 	r.name:SetText(d.who)
 	r.place:SetText(W.PlaceLabel(d.dest))
-	local state, colour = reasonOf(d)
+	local state, colour = tagOf(d)
 	drawPrice(r, Sec.FareOf(d), nil, state ~= nil)
-	r.state:SetTextColor(T.RGB(colour))
-	if r.low then layLow(r, UI.DangerOf(d) > 0, state, cheapest == true, place == true)
-	else lay(r, UI.DangerOf(d) > 0, state) end
+	lay(r, r.low and 90 or 104, UI.DangerOf(d) > 0, state, colour, cheapest == true, not r.low or place == true)
 	Sec.DrawRequest(r.request, d)
 	r.request:SetActive(Sec.requestBlock(d.key) == nil)
 end
@@ -229,7 +247,7 @@ local function drawPlace(r, place, plan)
 	end
 	low, high = low or 0, high or 0
 	drawPrice(r, high, low < high and money(low) .. " - " .. money(high) or nil)
-	lay(r, false, nil)
+	lay(r, 104, false, nil, nil, false, true)
 	Sec.DrawPlace(r.request, place, high) -- (a click agrees to the highest price it says, never to more)
 	r.request:SetActive(true)
 end
@@ -355,6 +373,8 @@ local function stepOf(rv)
 		return W.Lf("%s invited you", who), W.L["Join the group to be summoned."]
 	elseif st == "ingroup" then
 		return W.L["You're in the group"], rv.summonFailed and W.L["Summon didn't go through, the driver is trying again"] or ritualText(rv) or W.L["Accept the portal when it pops up."]
+	elseif st == "portal" or (st == "summoning" and W.Plain(rv.raw.tookBox) == true) then -- (accepted: on the way there)
+		return W.L["Your summon is under way"], W.Lf("Summon to %s", place)
 	elseif st == "summoning" then
 		return W.L["Your summon is under way"], rv.finishing and W.L["The driver's summon is finishing..."] or ritualText(rv) or W.Lf("Your portal to %s is coming.", place)
 	elseif st == "arrived" or st == "paying" then
@@ -579,7 +599,7 @@ end
 -- the ride or booking to show, or nil: the list
 local function current()
 	local rv, bs = S.RideView(), S.BookingState()
-	if rv and (ui.dismissed[rv.id] or (ui.peek == rv.id and S.RideActive(rv))) then
+	if rv and (ui.dismissed[rv.id] or ui.peek == rv.id) then
 		if not (bs and bs.active) then return nil end
 		rv = nil
 	end

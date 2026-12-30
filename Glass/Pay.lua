@@ -176,6 +176,7 @@ function UI.OpenForPay(why)
 		if why == "arrived" and opened[rv.id] then return end
 		if why == "trade" and UI.TradePartnerOK(rv) ~= true then return end
 		opened[rv.id] = true
+		if ui.peek then ui.peek = nil UI.Refresh() end -- (a look at the list ends: there is something to pay)
 		if UI.IsShown() then return end
 		ui.dismissed[rv.id] = nil
 		UI.Show("ride")

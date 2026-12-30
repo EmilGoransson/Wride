@@ -137,6 +137,27 @@ W.Listen("DRIVE_BUTTON_STALE", function(on)
 	if ui.win then raise() end
 end)
 
+-- The game's world map opens or shuts while the window is up: the window goes over it (or back), and the secure buttons with it.
+-- They lie above the map, so a window left under it would leave them there unseen.
+local mapHooked
+local function followMap()
+	if not UI.IsShown() then return end
+	raise()
+	UI.SyncSecure()
+end
+local function hookMap()
+	if mapHooked or type(WorldMapFrame) ~= "table" or type(WorldMapFrame.HookScript) ~= "function" then return end
+	mapHooked = true
+	local function changed()
+		W.Safe("map", followMap)
+		W.After(0.35, function() W.Safe("map", followMap) end) -- (a map addon may move it to another layer a moment later)
+	end
+	WorldMapFrame:HookScript("OnShow", changed)
+	WorldMapFrame:HookScript("OnHide", changed)
+end
+W.OnLogin(hookMap)
+W.On("ADDON_LOADED", function(addon) if addon == "Blizzard_WorldMap" then hookMap() end end)
+
 ---------------------------------------------------------------------------
 -- The window
 ---------------------------------------------------------------------------
@@ -190,6 +211,7 @@ local function build()
 	end)
 	G.Script(win, "OnHide", function()
 		if ui.moving then drag(false) end
+		ui.peek = nil
 		UI.HideSecure()
 		if W.Driver and W.Driver.SyncDock then W.Driver.SyncDock() end
 		W.Fire("WINDOW_SHOWN", false)
@@ -249,19 +271,19 @@ function UI.SelectTab(tab)
 	UI.RefreshNow()
 end
 
--- UI.Show("home" | "ride" | "confirm", driver key | "drive" | "settings"): opens the window there
+-- UI.Show("list" | "ride" | "confirm", driver key | "drive" | "settings"): opens the window there
 function UI.Show(screen, arg)
 	screen = tostring(screen or "home"):lower()
 	build()
 	local tab = "Ride"
 	if screen == "drive" then tab = "Drive"
 	elseif screen == "settings" or screen == "help" then tab = "Settings"
-	elseif screen == "home" then
+	elseif screen == "list" or screen == "confirm" then
+		-- a look at the list, also over a ride under way or one that is over: until its next step, a click on Ride or the window shuts
 		local rv = S.RideView()
-		ui.peek = rv and rv.id -- (a look at the list during a ride, until its next step)
-	elseif screen == "confirm" then
-		local d = UI.Driver(arg)
-		if d then ui.filter = { key = d.key, text = d.short } end
+		ui.peek = rv and rv.id or "list"
+		local d = screen == "confirm" and UI.Driver(arg)
+		if d then ui.filter, ui.searched = { key = d.key, text = d.short }, true end
 	else
 		ui.peek = nil
 	end

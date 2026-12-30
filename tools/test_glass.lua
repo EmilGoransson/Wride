@@ -51,6 +51,34 @@ end
 local function shows(text)
 	for _, f in ipairs(M.frames) do if f.kind == "font" and M.visible(f) and f.text and f.text:find(text, 1, true) then return f end end
 end
+-- what two things of a row lie over each other or outside it, or whose words are cut; nil: none
+local function clash(r)
+	local boxes = {}
+	for _, k in ipairs({ "name", "tag", "cheap", "danger", "place", "price", "request" }) do
+		local x = rawget(r, k)
+		if x and M.visible(x) and not (x.kind == "font" and x:GetText() == "") then
+			local l, b, w, h = M.rect(x)
+			if x.kind == "font" then -- (its words, not its field)
+				local wide = math.min(w, x:GetStringWidth() * x:GetEffectiveScale())
+				if k == "price" then l = l + w - wide end
+				w = wide
+				if k ~= "place" and x:IsTruncated() then return k .. " cut: " .. x:GetText() end
+			end
+			boxes[#boxes + 1] = { k, l, b, l + w, b + h }
+		end
+	end
+	local l, b, w, h = M.rect(r)
+	for i, p in ipairs(boxes) do
+		if p[2] < l or p[3] < b or p[4] > l + w or p[5] > b + h then return p[1] .. " outside" end
+		for j = i + 1, #boxes do
+			local q = boxes[j]
+			if p[2] < q[4] - 0.5 and q[2] < p[4] - 0.5 and p[3] < q[5] - 1.5 and q[3] < p[5] - 1.5 then return p[1] .. " over " .. q[1] .. " (" .. r.name:GetText() .. ")" end
+		end
+	end
+	if r.tag:IsVisible() and (r.state:IsTruncated() or r.state:GetStringWidth() > r.tag:GetWidth() - 6) then return "tag cut: " .. r.state:GetText() end
+	return nil
+end
+local function tagColour(r) return r.tag.surface.fill.parts[1].color end
 local function redraw(event) W.Fire(event or "DRIVERS") M.run(0.5) end
 
 ---------------------------------------------------------------------------
@@ -98,7 +126,7 @@ eq("list: cheapest free Warlock first, busy last", names(), "Gratis, Cheap, Risk
 local r = rows()
 eq("list: a fare of 0 says FREE", r[1].price.text, "FREE")
 eq("list: Busy is said", r[5].state.text, "Busy")
-ok("list: ... in red", r[5].state.color[1] > 0.8 and r[5].state.color[2] < 0.6)
+ok("list: ... on a red tag by the name", tagColour(r[5])[1] > 0.8 and tagColour(r[5])[2] < 0.6 and r[5].tag:GetLeft() > r[5].name:GetLeft() and r[5].tag:GetBottom() > r[5].place:GetTop() - 1)
 ok("list: the Danger badge shows on that row only", r[3].danger:IsVisible() and not r[1].danger:IsVisible())
 ok("list: ... under the name", r[3].danger:GetTop() <= r[3].name:GetBottom())
 ok("list: a rider sees no Drive tab", not button("Drive"))
@@ -283,6 +311,78 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- What a review found
+---------------------------------------------------------------------------
+
+do -- the game's map opens over the window: no secure button is left on the map above a covered window
+	local strata, level = WorldMapFrame:GetFrameStrata(), WorldMapFrame:GetFrameLevel()
+	UI.Toggle(true) UI.SelectTab("Ride")
+	ride("accepted", { id = "m1" })
+	WorldMapFrame:ClearAllPoints() WorldMapFrame:SetAllPoints(UIParent) WorldMapFrame:SetFrameStrata("FULLSCREEN") WorldMapFrame:SetFrameLevel(50)
+	ok("world map: (Cancel is up)", WuberCancelButton:IsVisible())
+	WorldMapFrame:Show() M.run(1)
+	local S2 = W.Mod("Glass.State")
+	local win, map = S2.StrataRank(WuberFrame:GetFrameStrata()), S2.StrataRank("FULLSCREEN")
+	ok("world map: the window comes over it with its buttons", win > map or (win == map and WuberFrame:GetFrameLevel() > 50), WuberFrame:GetFrameStrata())
+	WorldMapFrame:Hide() M.run(1)
+	eq("world map: ... and goes back after it", WuberFrame:GetFrameStrata(), "HIGH")
+	WorldMapFrame:SetFrameStrata(strata) WorldMapFrame:SetFrameLevel(level) WorldMapFrame:ClearAllPoints()
+	W.ride = nil redraw("RIDE") clean("world map")
+end
+
+do -- the press on Request that takes the keyboard from the search box moves nothing under the pointer
+	local kept = W.drivers
+	W.drivers = {}
+	for i = 1, 12 do driver("Lock" .. ("abcdefghijkl"):sub(i, i), i * 1000, "Ratchet") end
+	UI.SetSearch("lock") M.run(1)
+	for _ = 1, 20 do ui.onWheel(-1) end
+	local list = W.Mod("Glass.Window").PageOf("Ride").list
+	local at, req2 = list.scroll.at, rows()[12].request
+	M.mouse = req2 M.script(req2, "OnEnter") M.run(1)
+	M.script(list.search.edit, "OnEditFocusLost") M.run(0.3)
+	ok("search: leaving the box keeps the list and the button in place", at > 0 and list.scroll.at == at and WuberRequestButton:IsVisible() and ui.hotRequest == req2, list.scroll.at)
+	UI.SetSearch("locka") M.run(1)
+	eq("search: ... another search still goes to the top", list.scroll.at, 0)
+	M.mouse = nil UI.SetSearch("") W.drivers = kept
+	for _, d in pairs(kept) do d.heard, d.at, d.last = M.now, M.now, M.now end
+	redraw() clean("search box")
+end
+
+for _, state in ipairs({ "summoning", "timeout" }) do -- a search shows its list, whatever ride stands in the way
+	UI.Toggle(false) ride(state, { id = "p" .. state })
+	SlashCmdList.WYFT("ratchet") M.run(1)
+	ok("look (" .. state .. "): /wyft <place> shows who goes there", #rows() > 0 and names():find("Cheap", 1, true), names())
+	UI.SelectTab("Ride") M.run(1)
+	ok("look (" .. state .. "): ... a click on Ride goes back to the ride", #rows() == 0)
+	SlashCmdList.WYFT("ratchet") M.run(1) UI.Toggle(false) UI.Toggle(true) M.run(1)
+	ok("look (" .. state .. "): ... and so does opening the window again", #rows() == 0)
+	W.ride = nil UI.SetSearch("") redraw("RIDE")
+end
+ride("summoning", { id = "p3" }) SlashCmdList.WYFT("ratchet") M.run(1)
+ride("arrived", { id = "p3" }) M.run(1)
+ok("look: the ride's next step ends it", #rows() == 0 and button("Pay 50s"))
+W.ride = nil UI.SetSearch("") redraw("RIDE") clean("look")
+
+do -- two rainchecks are offered: one box after the other
+	local R, mine, accept, decline = W.Raincheck, W.Raincheck.Mine, W.Raincheck.Accept, W.Raincheck.Decline
+	local list, said, show = { { id = "r1", driver = "Una", cover = 5000, state = "offered" }, { id = "r2", driver = "Vic", cover = 6000, state = "offered" } }, {}, StaticPopup_Show
+	local boxes = 0
+	StaticPopup_Show = function(which, ...) boxes = boxes + 1 return show(which, ...) end
+	R.Mine = function() return list end
+	R.Accept = function(id) for _, x in ipairs(list) do if x.id == id then x.state = "live" end end said[#said + 1] = "yes " .. id return true end
+	R.Decline = function(id) for _, x in ipairs(list) do if x.id == id then x.state = "declined" end end said[#said + 1] = "no " .. id return true end
+	local box = function() return StaticPopupDialogs.WUBER_RAINCHECK_OFFER end
+	W.Fire("RAINCHECK", "offer", "r2") M.run(2)
+	ok("raincheck: one offer at a time", boxes == 1 and box().text:find("Una", 1, true), boxes)
+	box().OnAccept() box().OnHide() M.run(2)
+	ok("raincheck: the next one after the answer", boxes == 2 and box().text:find("Vic", 1, true), boxes)
+	box().OnCancel(nil, nil, "clicked") box().OnHide() M.run(2)
+	eq("raincheck: each gets its own answer, and no more boxes", table.concat(said, ", ") .. " " .. boxes, "yes r1, no r2 2")
+	StaticPopup_Show, R.Mine, R.Accept, R.Decline = show, mine, accept, decline
+	clean("raincheck")
+end
+
+---------------------------------------------------------------------------
 -- Settings
 ---------------------------------------------------------------------------
 
@@ -298,6 +398,13 @@ local size = shows("Window size").parent
 M.click(size.less) M.run(1)
 eq("settings: window size", W.db.scale, 0.9)
 eq("settings: ... is used", WuberFrame:GetScale(), 0.9)
+for _, share in ipairs({ 0, 40, 50, 60 }) do
+	local db2 = { glass = share }
+	local old, saved2 = W.db, WyftLightDB
+	WyftLightDB = db2 W.InitDB()
+	eq("settings: glass " .. (100 - share) .. "% is kept after a reload", W.db.glass, share)
+	W.db, WyftLightDB = old, saved2
+end
 clean("settings")
 WuberFrame.scripts.OnDragStart(WuberFrame) WuberFrame.scripts.OnDragStop(WuberFrame)
 local x = WuberFrame:GetLeft()
@@ -341,6 +448,33 @@ D.RowAction(DR.customers["ridethree"], "drop") M.run(1)
 ok("queue: x takes a rider off", not DR.customers["ridethree"] and not shows("Ridethree"))
 M.units.party3 = { name = "Rideone" } M.fire("GROUP_ROSTER_UPDATE") M.run(3)
 local plan = DR.button.plan
+do -- the advert only where its button shows; a raincheck only from a button that says so
+	local plan2, give, asked2 = D.AdvertPlan, DR.GiveRaincheck, {}
+	D.AdvertPlan = function() return { macro = "/2 hello" } end
+	ok("advert: (its button is there)", D.page.advert:IsVisible() and D.AdvertTarget("advert") == D.page.advert)
+	D.page.advert:Hide()
+	eq("advert: no secure button over a hidden one", D.AdvertTarget("advert"), nil)
+	D.page.advert:Show() D.AdvertPlan = plan2
+	DR.GiveRaincheck = function(id) asked2[#asked2 + 1] = id return true end
+	M.run(60)
+	W.Fire("DRIVE_ALERT", "Rida asks for a raincheck", "raincheck", { rideId = "x1", name = "Rida" }) M.run(0.5)
+	local give2, text = button("Give raincheck"), shows("Rida asks for a raincheck")
+	ok("raincheck: the notice has a button that says it", give2 and text)
+	M.script(text.parent, "OnClick", "LeftButton") M.run(1)
+	eq("raincheck: a click on the notice gives nothing", #asked2, 0)
+	W.Fire("DRIVE_ALERT", "Ridb asks for a raincheck", "raincheck", { rideId = "x2", name = "Ridb" }) M.run(0.5)
+	M.script(button("Give raincheck"), "OnClick", "LeftButton") M.run(1)
+	eq("raincheck: the button does", table.concat(asked2, ","), "x2")
+	local may, was = DR.RaincheckEligible, DR.recentPaid
+	DR.RaincheckEligible = function(id) return id == "x3" end
+	DR.recentPaid = { { ride = "x3", name = "Ridc", asked = true }, { ride = "x4", name = "Ridd", asked = true }, { ride = "x3", name = "Ride", asked = nil } }
+	M.run(60) UI.RefreshNow()
+	ok("raincheck: a row for who asked and may have one", shows("Ridc") and not shows("Ridd") and button("Give raincheck"))
+	M.script(button("Give raincheck"), "OnClick", "LeftButton") M.run(1)
+	eq("raincheck: ... gives it", table.concat(asked2, ","), "x2,x3")
+	DR.RaincheckEligible, DR.recentPaid, DR.GiveRaincheck = may, was, give
+	M.run(30) UI.RefreshNow()
+end
 clean("drive")
 
 M.combat(true)
@@ -413,20 +547,19 @@ for _, l in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zh
 		long("Wwwwwwwwwwww", "Gadgetzan", { ahead = 1, queue = 11 }) long("Mmmmmmmmmmmm", "Tanaris", { seats = 0 })
 		long("Oooooooooooo", "Gadgetzan", { state = "busy" }) long("Qqqqqqqqqqqq", "Tanaris", { state = "paused" })
 		redraw()
-		local function ends(fs) return fs:GetLeft() + math.min(fs:GetWidth(), fs:GetStringWidth()) end
-		local function starts(fs) return fs:GetRight() - math.min(fs:GetWidth(), fs:GetStringWidth()) end
 		for _, tab in ipairs({ "Map", "Ride" }) do
 			UI.SelectTab(tab) M.run(1)
 			if tab == "Map" then M.script(W.Mod("Glass.Window").PageOf("Map").frame.pins[1], "OnClick", "LeftButton") M.run(1) end
 			for _, r in ipairs(rows()) do
 				seen = seen + 1
-				if not r.state:IsVisible() or r.state:GetText() == "" or r.state:IsTruncated() then wrong = tab .. " state " .. r.state:GetText() end
-				if r.name:IsTruncated() then wrong = tab .. " name beside " .. r.state:GetText() end
-				if r.low and (ends(r.name) > r.state:GetLeft() or ends(r.state) > starts(r.price)) then wrong = tab .. " touching " .. r.state:GetText() end
-				if not r.low and ends(r.place) > starts(r.state) then wrong = tab .. " place touching " .. r.state:GetText() end
+				if not r.state:IsVisible() or r.state:GetText() == "" then wrong = tab .. " no reason" end
+				wrong = wrong or (clash(r) and tab .. " " .. clash(r))
 			end
 		end
 		UI.DangerOf = DangerOf
+		for _, word in ipairs({ "You're here", "On a ride", "In a group", "Offline" }) do
+			if W.L[word] == word and word ~= "Offline" then wrong = word .. " is not translated" end
+		end
 		ok(l .. ": the reason fits beside the longest names, with Danger and a place", not wrong and seen == 8, tostring(wrong) .. " " .. seen)
 	end
 	local tabs, bad = WuberFrame.tabs, nil
@@ -715,7 +848,11 @@ eq("hidden: nothing is drawn while another tab is open", drawn, 0)
 UI.SelectTab("Map") UI.Toggle(false) M.run(2) drawn = 0 M.run(20)
 eq("hidden: nor while the window is shut", drawn, 0)
 UI.Drivers = list
-ok("game map: nothing hangs on it", #WorldMapFrame.kids == 0 and not WorldMapFrame.hooks and next(WorldMapFrame.scripts) == nil)
+do -- (the window only hears that the map opens and shuts)
+	local extra
+	for k, v in pairs(WorldMapFrame.hooks or {}) do if (k ~= "OnShow" and k ~= "OnHide") or #v ~= 1 then extra = k end end
+	ok("game map: nothing hangs on it", #WorldMapFrame.kids == 0 and not extra and next(WorldMapFrame.scripts) == nil, extra)
+end
 local anchored
 for _, x in ipairs(M.frames) do for _, p in ipairs(x.points) do if p[2] == WorldMapFrame or p[2] == Minimap and x ~= WuberMinimapButton then anchored = true end end end
 ok("game map: nothing is anchored to it or to the minimap", not anchored)
@@ -757,10 +894,7 @@ ok("list: ... and nobody else has a state", not rows()[1].state:IsVisible() and 
 do
 	local bad
 	for _, r2 in ipairs(rows()) do
-		local nameEnd = r2.name:GetLeft() + math.min(r2.name:GetWidth(), r2.name:GetStringWidth())
-		for _, m in ipairs({ r2.cheap, r2.state }) do
-			if m:IsVisible() and (m:GetLeft() < nameEnd or m:GetLeft() + math.min(m:GetWidth(), m.GetStringWidth and m.kind == "font" and m:GetStringWidth() or 999) > r2.price:GetRight() - r2.price:GetStringWidth()) then bad = r2.name.text end
-		end
+		bad = bad or clash(r2)
 		if r2:GetBottom() < WuberFrame:GetBottom() + 14 then bad = "below the window: " .. r2.name.text end
 	end
 	ok("list: name, mark and price do not touch, and four rows fit", not bad, bad)
@@ -805,7 +939,7 @@ do
 			ok(name .. " (" .. tab .. "): the tip says it too", table.concat(GameTooltip.lines, "/"):find(tip, 1, true), table.concat(GameTooltip.lines, "/"))
 			local c1, c3 = rows()[1].price.color, rows()[3].price.color
 			ok(name .. " (" .. tab .. "): its price is dimmer, not the others'", (c1[4] or 1) == 1 and c3[4] < 0.8 and c3[4] >= 0.5)
-			local s2 = rows()[3].state.color
+			local s2 = tagColour(rows()[3])
 			ok(name .. " (" .. tab .. "): not in Busy's red", s2[2] > 0.6)
 		end
 		eq(name .. ": the mark stays with the cheapest free one", marked(), "Ana")
@@ -847,10 +981,56 @@ do
 		end
 	end
 	ok("reason: 200 random lists: a reason exactly where one is not free (" .. with .. ", " .. without .. " free)", not wrong and with > 300 and without > 100, wrong)
+	-- where the player can't ask at all the button is dead: the tag says why, on both tabs (seen in the game: Stormwind, in Stormwind)
+	W.SeenWaiting = waits
+	local there, grouped, with2, active = W.AlreadyAt, W.InGroup, W.InGroupWith, W.RideActive
+	W.drivers = {}
+	at("Ana", 100, { dest = "Gadgetzan" }) at("Bea", 20000, { dest = "Tanaris" }) at("Maximilianus", 30000, { state = "busy", service = "" })
+	local function dead(name, set, word, line, who)
+		set()
+		for _, tab in ipairs({ "Ride", "Map" }) do
+			UI.SelectTab(tab) M.run(1)
+			if tab == "Map" and not f.list:IsVisible() then M.click(pinOf("Ana")) end
+			UI.RefreshNow()
+			local bad
+			for _, r2 in ipairs(rows()) do
+				local hit2 = who == nil or r2.driver.key == who
+				if hit2 ~= (r2.request.inactive == true) then bad = r2.name.text .. ": button" end
+				if hit2 ~= (r2.tag:IsVisible() and r2.state.text == word) then bad = r2.name.text .. ": tag " .. r2.state.text end
+				if r2.request.inactive and not r2.tag:IsVisible() then bad = r2.name.text .. ": dead without a word" end
+				if hit2 and rawget(r2, "cheap") and r2.cheap:IsVisible() then bad = "marked as cheapest" end
+				bad = bad or clash(r2)
+			end
+			ok(name .. " (" .. tab .. "): the tag says why the button is dead", not bad and #rows() == 3, bad)
+			M.script(rows()[1], "OnEnter")
+			ok(name .. " (" .. tab .. "): ... and the tip in a sentence", table.concat(GameTooltip.lines, "/"):find(line, 1, true), table.concat(GameTooltip.lines, "/"))
+		end
+		W.AlreadyAt, W.InGroup, W.InGroupWith, W.RideActive = there, grouped, with2, active
+	end
+	dead("here", function() W.AlreadyAt = function(dest) return dest == "Gadgetzan" and true or false end W.drivers.maximilianus.dest = "Tanaris" end, "You're here", "You're already there", "ana")
+	M.units.party1 = { name = "Someone" }
+	dead("group", function() W.InGroup = function() return true end W.InGroupWith = function() return false end end, "In a group", "Leave your group first")
+	M.units.party1 = nil
 	W.drivers, W.SeenWaiting, M.mouse = kept, waits, nil
 	UI.SelectTab("Map") redraw()
 	if not f.list:IsVisible() then M.click(pinOf("Ana")) end
 	clean("reason")
+end
+
+do -- one at the very rim of the full map, another pin's list open: the small map reaches less far
+	local kept = W.drivers
+	local m2, out = M.maps[1414], nil
+	for _, wx in ipairs({ 11500, 11800, 12000, -10150, -10300 }) do
+		W.drivers = {} ui.mapPath, ui.mapSpot = {}, nil
+		at("Ana", 100) at("Bea", 200) driver("Edge", 5, "Ratchet", { mapID = 1414, x = 0.5, y = (m2[7] - wx) / (m2[7] - m2[8]) }) UI.RefreshNow()
+		if not pinOf("Edge") then out = "no pin at " .. wx end
+		M.click(pinOf("Ana")) UI.RefreshNow()
+		if names() ~= "Ana, Bea" then out = wx .. ": " .. names() end
+	end
+	ok("rim: the list opens all the same", not out, out)
+	clean("rim")
+	W.drivers, ui.mapPath, ui.mapSpot = kept, {}, nil redraw()
+	if not f.list:IsVisible() then M.click(pinOf("Ana")) end
 end
 
 -- names twice, and a title of their own
@@ -1043,6 +1223,49 @@ do
 	ok("fuzz: (the secure button was up " .. up .. " times, " .. asked2 .. " rides asked for)", up > 50 and asked2 > 10)
 	M.mouse, M.cursor = nil, nil
 	clean("fuzz")
+end
+
+-- the summon box: Accept is offered until it is answered, and the landing is seen wherever the driver stands
+do
+	local yes = 0
+	C_SummonInfo = { ConfirmSummon = function() yes = yes + 1 end, GetSummonConfirmSummoner = function() return "Cheap" end, GetSummonConfirmTimeLeft = function() return 100 end }
+	start("MAGE")
+	openMap()
+	UI.SelectTab("Ride")
+	driver("Cheap", 5000, "Orgrimmar")
+	local zone, real = GetZoneText, GetRealZoneText
+	local function box(id)
+		M.here = { 1411, 0.5, 0.5 }
+		GetZoneText, GetRealZoneText = function() return "Durotar" end, function() return "Durotar" end
+		M.units.party1 = { name = "Cheap" } M.fire("GROUP_ROSTER_UPDATE")
+		ride("summoning", { id = id, dest = "Orgrimmar", from = "Durotar", fromZone = "Durotar" })
+		M.fire("CONFIRM_SUMMON") M.run(1)
+	end
+	box("s1")
+	ok("summon: Accept is offered while the box is up", button("Accept summon") and W.ride.state == "portal", W.ride.state)
+	M.click(button("Accept summon")) M.run(0.5)
+	ok("summon: ... and gone once it is accepted", yes == 1 and not button("Accept summon") and shows("Your summon is under way") and not shows("didn't work out"), yes)
+	M.run(20)
+	eq("summon: standing still is no landing", W.ride.state, "portal")
+	-- far off, at a spot whose name is not the ride's
+	M.here = { 1446, 0.2, 0.8 } GetZoneText, GetRealZoneText = function() return "Tanaris" end, function() return "Tanaris" end
+	M.run(3)
+	ok("summon: carried off: arrived, with the fare to pay", W.ride.state == "arrived" and button("Pay 50s"), W.ride.state)
+	W.ride = nil redraw("RIDE")
+	box("s2") -- the game's own Accept
+	C_SummonInfo.ConfirmSummon() M.run(0.5)
+	ok("summon: the game's own Accept clears it too", not button("Accept summon") and shows("Your summon is under way"))
+	M.fire("CONFIRM_SUMMON") M.run(1)
+	ok("summon: a new box is offered again", button("Accept summon"))
+	M.here = { 1446, 0.2, 0.8 } M.run(3)
+	ok("summon: moving without a yes is no landing", W.ride.state == "portal", W.ride.state)
+	M.here = { 1411, 0.5, 0.5 } C_SummonInfo.ConfirmSummon() M.run(1)
+	for i = 1, 20 do M.here = { 1411, 0.5, 0.5 - i * 0.004 } M.run(1) end -- (about 14 yards a second: a fast mount)
+	ok("summon: riding away is no landing", W.ride.state == "portal", W.ride.state)
+	M.fire("CANCEL_SUMMON") M.run(1)
+	ok("summon: a box that ran out goes back to the group", W.ride.state == "ingroup" and not button("Accept summon"), W.ride.state)
+	W.ride = nil M.units.party1 = nil C_SummonInfo = nil GetZoneText, GetRealZoneText = zone, real
+	redraw("RIDE") clean("summon")
 end
 
 -- a client that knows less

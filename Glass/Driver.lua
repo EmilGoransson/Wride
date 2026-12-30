@@ -1,7 +1,7 @@
 -- Module: Glass.Driver
 -- Purpose: what the Drive tab does: open and close, pause, price and place, the advert, the big button's slot, a rider's row.
 -- API: W.Driver (D): D.SetOnline, D.OPEN_WHY, D.Toggle, D.SetPaused, D.CanPause, D.Price, D.Dest, D.Role, D.AdvertPlan, D.AdvertWhy,
---   D.AdvertTarget, D.AdvertClicked, D.SyncDock, D.Describe, D.RowAction
+--   D.AdvertTarget, D.AdvertClicked, D.SyncDock, D.Describe, D.RowAction, D.GiveRaincheck
 -- From: Wuber's UI/Driver/State.lua, Rows.lua and Console.lua
 local _, W = ...
 W.Module("Glass.Driver", { "Glass.Window", "Glass.Notice", "Drive.Core", "Drive.Button" })
@@ -150,7 +150,8 @@ function D.AdvertTarget(which)
 	elseif not open then
 		return nil
 	end
-	return D.AdvertPlan() and (which == "go" and page.open or page.advert) or nil
+	local b = which == "go" and page.open or page.advert
+	return b:IsVisible() and D.AdvertPlan() and b or nil -- (a crew member has no Advertise button)
 end
 
 local function channelOf(plan)
@@ -262,6 +263,13 @@ function D.Describe(c)
 		return c.gone and W.L["paid, left"] or W.L["paid"], (N(c.paid) or 0) > 0 and money(c.paid) or "", "accent"
 	end
 	return W.L["done"], (N(c.paid) or 0) > 0 and money(c.paid) or "", "muted"
+end
+
+-- offers a raincheck for a rider's paid ride that failed; only from a button that says so
+function D.GiveRaincheck(ride, name)
+	if dr("GiveRaincheck", ride) == true then UI.Toast(W.Lf("Raincheck offered to %s. It counts once they accept.", W.ShowName(name or "?", "rider")), "info")
+	else UI.Toast(W.L["No raincheck for this ride now"], "warn") end
+	UI.Refresh()
 end
 
 -- the one thing a row's button does now: its label and D.RowAction's word; nil: nothing to do by hand

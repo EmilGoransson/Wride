@@ -107,6 +107,7 @@ end
 -- The riders
 ---------------------------------------------------------------------------
 
+local keptBack = {} -- ride id -> true: the raincheck that was asked for is not given
 local function riderRows()
 	local rows = {}
 	if D.Raid() then
@@ -126,6 +127,13 @@ local function riderRows()
 		rows[#rows + 1] = { name = rider(c.name), text = text .. (right ~= "" and "  " .. right or ""), colour = colour, label = label,
 			run = function() D.RowAction(c, what) end, drop = function() D.RowAction(c, "drop") end,
 			block = function() D.RowAction(c, "block") end, tip = place and place ~= "" and W.PlaceLabel(place) or nil }
+	end
+	-- whose paid ride failed and who asks for a raincheck
+	for _, e in ipairs(DR.recentPaid or {}) do
+		if e.asked and e.ride and not keptBack[e.ride] and dr("RaincheckEligible", e.ride) == true then
+			rows[#rows + 1] = { name = rider(e.name), text = W.L["Raincheck"], colour = "amber", label = W.L["Give raincheck"],
+				run = function() D.GiveRaincheck(e.ride, e.name) end, drop = function() keptBack[e.ride] = true UI.Refresh() end }
+		end
 	end
 	-- who left without paying: block them, or let it go
 	for _, e in ipairs(dr("LeftUnpaidList") or {}) do

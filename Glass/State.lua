@@ -156,7 +156,8 @@ function Mod.RideView()
 	v.short = driver and W.ShowName(driver, "driver") or W.Short(v.driver)
 	if summoner and W.Key(summoner) ~= (v.driverKey or W.Key(v.driver)) then v.summoner = W.ShowName(summoner, "driver") end
 	v.rank = RANK[v.state] or 0
-	v.portalUp = v.state == "portal" or (v.state == "summoning" and W.Plain(r.summonUp) == true)
+	-- the game's summon box waits for an answer (tookBox: it has had its yes)
+	v.portalUp = (v.state == "portal" or (v.state == "summoning" and W.Plain(r.summonUp) == true)) and W.Plain(r.tookBox) ~= true
 	return v
 end
 

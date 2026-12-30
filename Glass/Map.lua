@@ -501,7 +501,8 @@ local function drawPins(f, groups, open)
 		b.count:SetText(#g.list > 1 and #g.list or "")
 		b.danger:SetShown(danger)
 		local x, y = onPanel(f.panes, g.spot)
-		put(b, f, x / (picked and 1.3 or 1), y / (picked and 1.3 or 1))
+		if x then put(b, f, x / (picked and 1.3 or 1), y / (picked and 1.3 or 1))
+		else b:Hide() end -- (at the rim of the full map: the small one, over a list, may not reach as far)
 	end
 	for i = #groups + 1, #f.pins do f.pins[i]:Hide() end
 end

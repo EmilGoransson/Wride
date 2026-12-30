@@ -214,29 +214,39 @@ end
 W.Listen("FAV_ONLINE", function(driver) online("fav", driver) end)
 W.Listen("WATCH_HIT", function(driver) online("watch", driver) end)
 
--- A raincheck the driver offers instead of gold back: the game's own yes/no box
+-- A raincheck the driver offers instead of gold back: the game's own yes/no box, one offer after the other
 local ASK_RAINCHECK = "WUBER_RAINCHECK_OFFER"
-local askedRaincheck = {}
-local function raincheckOffer()
+local askedRaincheck, askingRaincheck = {}, nil
+local function nextOffer()
 	local R = W.Raincheck
 	for _, rc in ipairs(type(R) == "table" and call(R.Mine) or {}) do
 		local id = W.Str(rc.id)
-		if id and rc.state == "offered" and not askedRaincheck[id] then
-			askedRaincheck[id] = true
-			UI.WhenMayOpen("raincheck", function()
-				local who = W.Str(rc.driver) and W.ShowName(rc.driver, "driver") or W.Str(rc.service) or W.L["Your driver"]
-				local cover = W.Num(rc.cover)
-				UI.Ask(ASK_RAINCHECK, W.Lf("%s offers a raincheck", who) .. "\n"
-					.. (cover and W.Lf("One summon at no charge, up to %s.", money(cover)) or W.L["One summon at no charge."]), W.L["Accept"], W.L["No thanks"],
-					function()
-						if call(R.Accept, id) ~= true then
-							askedRaincheck[id] = nil
-							UI.Toast(W.L["Couldn't answer right now"], "warn")
-						end
-					end, function() call(R.Decline, id) end)
-			end, { key = "raincheck" .. id })
-		end
+		if id and rc.state == "offered" and not askedRaincheck[id] then return id, rc, R end
 	end
+	return nil
+end
+local function raincheckOffer()
+	if askingRaincheck or not nextOffer() then return end
+	askingRaincheck = true
+	UI.WhenMayOpen("raincheck", function()
+		local id, rc, R = nextOffer() -- (looked up now: it may have waited for the end of a fight)
+		if not id then askingRaincheck = nil return end
+		askedRaincheck[id] = true
+		local who = W.Str(rc.driver) and W.ShowName(rc.driver, "driver") or W.Str(rc.service) or W.L["Your driver"]
+		local cover = W.Num(rc.cover)
+		local shown = UI.Ask(ASK_RAINCHECK, W.Lf("%s offers a raincheck", who) .. "\n"
+			.. (cover and W.Lf("One summon at no charge, up to %s.", money(cover)) or W.L["One summon at no charge."]), W.L["Accept"], W.L["No thanks"],
+			function()
+				if call(R.Accept, id) ~= true then
+					askedRaincheck[id] = nil
+					UI.Toast(W.L["Couldn't answer right now"], "warn")
+				end
+			end, function() call(R.Decline, id) end, nil, nil, function()
+				askingRaincheck = nil
+				W.After(0.5, function() W.Safe("raincheck", raincheckOffer) end)
+			end)
+		if not shown then askedRaincheck[id], askingRaincheck = nil, nil end -- (the game has no room for a box: at the next word of it)
+	end)
 end
 W.Listen("RAINCHECK", function(op, id)
 	if op == "offer" and id then askedRaincheck[id] = nil end -- (an Accept that was lost: it is asked again)
@@ -244,14 +254,16 @@ W.Listen("RAINCHECK", function(op, id)
 end)
 W.OnLogin(function() W.After(5, function() W.Safe("raincheck", raincheckOffer) end) end)
 
--- UI.Ask(name, text, yes, no, onYes, onNo [, other, onOther]): the game's popup; Escape answers nothing
-function UI.Ask(name, text, yes, no, onYes, onNo, other, onOther)
+-- UI.Ask(name, text, yes, no, onYes, onNo [, other, onOther, onGone]): the game's popup; Escape answers nothing. onGone: it closed,
+-- answered or not
+function UI.Ask(name, text, yes, no, onYes, onNo, other, onOther, onGone)
 	if type(StaticPopupDialogs) ~= "table" or type(StaticPopup_Show) ~= "function" then return false end
 	StaticPopupDialogs[name] = {
 		text = text:gsub("%%", "%%%%"), button1 = yes, button2 = no, button3 = other,
 		OnAccept = function() W.Safe(name, onYes) end,
 		OnCancel = function(_, _, reason) if reason == "clicked" and onNo then W.Safe(name, onNo) end end,
 		OnAlt = onOther and function() W.Safe(name, onOther) end or nil,
+		OnHide = onGone and function() W.Safe(name, onGone) end or nil,
 		timeout = 0, whileDead = 1, hideOnEscape = 1, preferredIndex = 3,
 	}
 	local ok, dialog = pcall(StaticPopup_Show, name)
@@ -269,13 +281,13 @@ local function rider(n) return W.ShowName(W.Str(n) or "?", "rider") end
 W.Listen("DRIVE_ALERT", function(text, kind, data)
 	text = W.Str(text)
 	if not text then return end
-	local click = openDrive
+	local give
 	if kind == "raincheck" then
-		-- a rider asks for a raincheck: a click gives it
+		-- a rider asks for a raincheck: the labelled button gives it, a click beside it only opens the Drive tab
 		local ride = type(data) == "table" and (W.Str(data.rideId) or W.Str(data.ride) or W.Str(data.id)) or W.Str(data)
-		if ride then click = function() if call(DR.GiveRaincheck, ride) ~= true then openDrive() end end end
+		if ride then give = { W.L["Give raincheck"], function() W.Driver.GiveRaincheck(ride, W.Str(data.name)) end } end
 	end
-	UI.Toast(text, kind or "info", click)
+	UI.Toast(text, kind or "info", openDrive, nil, give)
 	if alertsOn() then W.Sound("alert", UI.ToastIsNews(kind)) end
 	if kind == "portal" and type(UIErrorsFrame) == "table" then pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, text, 1, 0.36, 0.48) end
 	UI.Refresh()

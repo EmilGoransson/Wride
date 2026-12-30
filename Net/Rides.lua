@@ -67,7 +67,7 @@ function W.RideActive()
 end
 
 local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price", "state", "stage",
-	"eta", "rated", "stars", "paid", "from", "reason", "summonAccepted", "inviter",
+	"eta", "rated", "stars", "paid", "from", "reason", "summonAccepted", "tookBox", "inviter",
 	"destWire", "destOk", "saved", "savedHow", "fromZone", "position", "tier", "rides",
 	"origGroup", "mates", "mateGap", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "driverMap", "driverX", "driverY", "wasFar", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
@@ -902,12 +902,28 @@ end
 -- The player said yes to a summon box, Wuber's button or the game's own (Net.Heard's hook on ConfirmSummon).
 function Mod.tookBox()
 	local r = W.ride
-	if W.RideActive() and r.summonUp then r.tookBox = true end
+	if W.RideActive() and r.summonUp and not r.tookBox then
+		r.tookBox = true
+		local cont, wx, wy = W.WorldPos(W.MyPosition())
+		r.boxFrom = cont and { at = now(), cont = cont, x = wx, y = wy } or nil
+		fireRide(r) -- (the box is answered: no screen offers it any more)
+	end
 	local x = Mod.leaving -- (2.9.31) cancelled, and taken all the same: they stay, to pay, and the driver hears of the yes
 	if x and x.cancelled and not x.stop then
 		x.stop = true
 		W.SendTo(x.r.addr, "Y", x.r.id)
 	end
+end
+
+-- Whether the summon that was accepted has carried the rider off: another continent, or further than anybody rides or flies in that
+-- time. The driver may stand far from the place they name, so its name alone never told of such a landing.
+local JUMP = { YARDS = 150, SPEED = 60, WAIT = 180 }
+local function carriedOff(r)
+	local b = r.tookBox and r.boxFrom
+	if not b or now() - b.at > JUMP.WAIT then return false end
+	local cont, wx, wy = W.WorldPos(W.MyPosition())
+	if not (cont and wx and wy) then return false end
+	return cont ~= b.cont or math.sqrt((wx - b.x) ^ 2 + (wy - b.y) ^ 2) > JUMP.YARDS + JUMP.SPEED * (now() - b.at)
 end
 
 -- Checks whether the rider stands at the ride's destination now.
@@ -916,8 +932,7 @@ function W.CheckArrival()
 	if not W.RideActive() then return end
 	local rank = RANK[r.state] or 0
 	if rank < RANK.ingroup or rank >= RANK.arrived then return end
-	if not W.HereIs(r.dest) then return end
-	if landedThere(r) then arrive(r) end
+	if carriedOff(r) or W.HereIs(r.dest) and landedThere(r) then arrive(r) end
 end
 
 -- (review 2.2 #14) Booked: the other drivers we whispered a Q in the last 5.5 min used to hear B, so they stopped pushing
@@ -1542,6 +1557,7 @@ W.On("CONFIRM_SUMMON", function()
 		r = r and rideGroup(r) and reviveRide(r.driverKey, r.id, "accepted") or nil
 	end
 	if not r or (RANK[r.state] or 0) < RANK.accepted then return end
+	r.tookBox, r.boxFrom, r.tookSeen = nil, nil, nil -- (a new box: not answered yet)
 	summonShown(r, summonSeq, 0)
 end)
 
@@ -1551,7 +1567,7 @@ W.On("CANCEL_SUMMON", function()
 	summonSeq = summonSeq + 1
 	local r = W.ride
 	if not W.RideActive() or r.state ~= "portal" then return end
-	r.summonUp, r.summonNoName, r.tookBox, r.tookSeen = false, nil, nil, nil
+	r.summonUp, r.summonNoName, r.tookBox, r.boxFrom, r.tookSeen = false, nil, nil, nil, nil
 	r.stage, r.stageSeen = "invited", STAGE_ORDER.invited
 	r.offerWatch = (r.offerWatch or 0) + 1
 	if r.ritual and r.ritual.phase == "s" then r.ritual = nil end
