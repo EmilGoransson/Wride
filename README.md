@@ -1,19 +1,48 @@
 # Wyft Light
 
-Call a summon like a ride on WoW Forever: see which Warlocks are online, where they are and their price.
+Call a summon like a ride on WoW Forever: see which Warlocks are online, where they are and what they charge, and request one with a click.
 
-Wyft Light is a fork of [Wyft](https://github.com/tidewarden/Wyft) 1.0.6 by tidewarden, which is a fork of [Wuber](https://www.curseforge.com/wow/addons/wuber) 2.9.31 by Anita Lift. All three are under GPL-3.0.
-It uses the same network, so Wyft Light, Wyft and Wuber players can see and book each other.
+Wyft Light is a small, uncluttered version of [Wyft](https://github.com/tidewarden/Wyft), made mainly for riders. Warlocks can still drive with it.
+It uses the same network as Wyft and [Wuber](https://www.curseforge.com/wow/addons/wuber), so players of all three can see and book each other.
 
-**Only run one of the three at a time.**
+| Ride | Map |
+| :---: | :---: |
+| <img src="docs/ride.png" width="340" alt="The Ride tab: a search box and a list of Warlocks, each with a place, a price and a Request button"> | <img src="docs/map.png" width="340" alt="The Map tab: Kalimdor and the Eastern Kingdoms side by side, with a pin for every Warlock"> |
+| Every Warlock with their place and price | Where they are, on both continents |
 
-## What Wyft Light changes (modified 30 Dec 2026)
+## Install
 
-- A new, small window in a still, dark glass style. No animations.
-- A Map tab in that window. Nothing on the game's own map or minimap.
-- Much of the old interface is gone: see "The window".
+1. Download the `WyftLight` zip from [Releases](https://github.com/EmilGoransson/Wyft-Light/releases/latest).
+2. Put the `WyftLight` folder in `World of Warcraft\_forever_\Interface\AddOns\`.
+   `WyftLight.toc` must be directly inside it: `AddOns\WyftLight\WyftLight.toc`.
+3. Restart the game and tick **Wyft Light** in the AddOns list.
+4. Untick **Wyft** and **Wuber**. Only run one of the three at a time.
 
-## What it keeps from Wyft
+To update, delete the old `WyftLight` folder and put the new one in its place. Your settings are stored elsewhere and are kept.
+
+**Coming from Wuber?** Log in once with both Wuber and Wyft Light on. Your achievements, ride history, favourites and driver stats are copied. Then turn Wuber off.
+
+## Use
+
+Type `/wyft` or click the minimap button. `/wyft <place>` searches for a place. You can also set a key in the game's Key Bindings, under Wyft Light.
+
+- **Ride**: search for a place or a Warlock and click Request. Your ride is then followed here, step by step.
+- **Map**: every Warlock on a map of both continents. Click a zone to open it, right-click to go back. Click a pin to see who is there.
+- **Drive** (Warlocks and their crews): open or close, your place and price, your advert, crew and riders.
+- **Settings**: window size, glass, sounds, minimap button, price limit and automatic whispers.
+
+When your driver opens a trade, Wyft Light shows what to pay. It never puts gold in a trade and never accepts one: you do that yourself.
+
+## What Wyft Light adds to Wyft
+
+- One small window in a still, dark glass style, with no animations.
+- A Map tab in that window. Nothing is added to the game's own map or minimap, apart from the minimap button, which you can hide.
+- A numbered pin where several Warlocks stand together. Click it to compare them all, with the cheapest free one marked.
+- The reason a Warlock can't take you right now: busy, paused, riders waiting or a full group.
+
+To stay small, it leaves out much of Wyft's old interface: pins on the game's own maps, flight comparison, tips, weekly recap, Wrapped, trips and earnings pages, badges, nameplate effects, themes, Wyft Eats and Stowaways.
+
+## What Wyft had already changed from Wuber
 
 - No VIG: the signed key, its badge and its place above cheaper drivers are gone.
 - No founder perks: no special characters, crown, tie-break or private directory.
@@ -21,29 +50,18 @@ It uses the same network, so Wyft Light, Wyft and Wuber players can see and book
 - No hidden lists: the lists that hid named characters or their summon counts are gone.
 - No "newer Wuber" notices.
 
-## The window
+## Good to know
 
-- **Ride**: a search box and one row for each Warlock, the cheapest free one first. One who can't take you now says why: busy, paused, riders waiting or a full group. Your ride takes the list's place while it is on.
-- **Map**: both continents with a pin for every Warlock. Click a zone to open it, right-click to go back, click a pin for its Warlock and Request.
-  Where several stand together, the pin shows how many and a click lists them all, with the cheapest free one marked. Click it again, or beside it, to close the list.
-  Nothing is added to the game's own map or the minimap.
-- **Drive** (Warlocks and their crews): open or close, your place and price, the advert, your crew, the riders and the big summon button.
-- **Settings**: window size, glass, sounds, minimap button, price limit, automatic whispers.
-- `/wyft` opens it, `/wyft <place>` searches. Both keys are in the game's Key Bindings under Wyft Light.
+- Warlocks who can take you now are listed first, then by price. One who recently let you down is listed lower.
+- Favourites copied from Wuber are asked first when you request a place instead of a particular Warlock. Wyft Light has no button to add new ones.
+- During WUBER HOUR (shown as WYFT HOUR), drivers can choose to join in with a capped price.
+- Players on Wuber still see Wuber's own ranking.
+- Some chat lines keep the `[Wuber]` tag, so that the addons recognise each other.
 
-Gone with the old window: pins on the game's own maps, flight comparison, tips, weekly recap, Wrapped, trips and earnings pages, badges, nameplate effects, themes, Wyft Eats and Stowaways.
-What they saved is kept in your saved data.
+## Credits and license
 
-## What stays the same
+- Wyft Light by EmilGoransson, modified since 30 Dec 2026.
+- Based on [Wyft](https://github.com/tidewarden/Wyft) 1.0.6 by tidewarden.
+- Which is based on [Wuber](https://www.curseforge.com/wow/addons/wuber) 2.9.31 by Anita Lift.
 
-- Your favourites come first, because you picked them.
-- WUBER HOUR (shown as WYFT HOUR): during that hour, any driver who opts into the price cap is listed first.
-
-## Limits
-
-- Players still on Wuber see Wuber's ranking.
-- Chat lines tagged `[Wuber]` keep that tag so both addons recognise them.
-
-## Coming from Wuber
-
-Log in once with both Wuber and Wyft Light enabled. Wyft Light copies your achievements, ride history, favourites and driver stats. Then disable Wuber yourself.
+All three are under GPL-3.0. See [LICENSE](LICENSE).

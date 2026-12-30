@@ -2,3 +2,4 @@ package-as: WyftLight
 ignore:
   - README.md
   - tools
+  - docs
