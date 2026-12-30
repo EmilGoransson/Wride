@@ -988,6 +988,8 @@ local function buildConfirm(body)
 			or W.Lf("Pay %s by trade when you land. Nothing up front.", money(d.price))
 		if guildRide then
 			payText = W.L["On the house (guild): nothing to pay, no trade."]
+		elseif (N(d.price) or 0) <= 0 then
+			payText = W.L["FREE ride: nothing to pay, no trade."]
 		elseif useRc then
 			if due > 0 then
 				payText = W.Lf("Raincheck covers %s · trade %s after", money(math.min(cover, N(d.price) or 0)), money(due))

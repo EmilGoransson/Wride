@@ -108,5 +108,25 @@ do
 	check("booking", W.DriverList.OpenFor("Ratchet"))
 	W.LetDown, W.IsFav = letDown, isFav
 end
+-- a fare of 0: allowed, said as FREE, first in the list, and nothing is ever owed for it
+do
+	local function ok(label, good) if not good then failed = failed + 1 end print((good and "ok   " or "FAIL ") .. label) end
+	ok("free: no price floor", W.MIN_PRICE == 0)
+	ok("free: said as FREE", W.Money(0) == "FREE")
+	ok("free: '0' is typed as a price", W.ParseMoney("0") == 0)
+	W.drivers = {}
+	for i, p in ipairs({ 5000, 0 }) do local d = driver("Free Lock" .. i, p) d.raw = nil W.drivers[d.key] = d end
+	ok("free: listed first", W.DriversSorted()[1].price == 0)
+	local DR = W.Drive
+	if DR and DR.SetState and DR.customers then
+		local c = { key = "free rider-1", name = "Free Rider", price = 0, state = "summoning" }
+		DR.customers[c.key] = c
+		local fine, err = pcall(DR.SetState, c, "arrived")
+		ok("free: driver waits for no money " .. tostring(err or ""), fine and c.gifted == true)
+		DR.customers[c.key] = nil
+	else
+		ok("free: driver code loaded", false)
+	end
+end
 if W.lastError then print("lastError: " .. tostring(W.lastError)) end
 os.exit((failed == 0 and #problems == 0) and 0 or 1)

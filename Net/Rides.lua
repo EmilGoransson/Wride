@@ -627,7 +627,7 @@ function W.EndRide(reason)
 	if not W.RideActive() or (RANK[r.state] or 0) < RANK.arrived then return false end
 	r.endedBy = (reason == "auto") and "auto" or "rider"
 	if not r.paid then
-		r.unpaid = not r.guildRide or nil -- (2.8.2) a guild ride owed nothing: never unpaid
+		r.unpaid = (not r.guildRide and (num(r.price) or 0) > 0) or nil -- (2.8.2) a guild ride owed nothing: never unpaid
 		if r.baller then clearBaller(r) end
 	end
 	return advance(r, "done")

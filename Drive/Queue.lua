@@ -285,6 +285,7 @@ function DR.SetState(c, state)
 	c.state = state
 	c.at = GetTime()
 	c.offlineAt = nil
+	if c.price == 0 then c.gifted = true end -- a free ride: the same paths as a gifted one, no money is waited for
 	if state ~= "lead" and c.key and DR.leftEarly then DR.leftEarly[c.key] = nil end
 	if state == "joined" and c.key then DR.missed[c.key] = nil end
 	-- the driver at work: summoning, waiting, landing or finishing a ride is the driver's doing (AU24-01)

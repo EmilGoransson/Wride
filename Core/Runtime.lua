@@ -442,7 +442,7 @@ end
 -- 52500 -> "5g 25s"; 5000 -> "50s"
 function W.Money(copper)
 	copper = math.floor((tonumber(copper) or 0) + 0.5)
-	if copper <= 0 then return "free" end
+	if copper <= 0 then return "FREE" end
 	local g = math.floor(copper / 10000)
 	local s = math.floor(copper % 10000 / 100)
 	local c = copper % 100

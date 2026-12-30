@@ -1769,8 +1769,8 @@ local function buildHome(body)
 				local last = (not hours) and lastSeenDriver() or nil
 				if hours then subHours = hours; e.sub:SetText(W.Lf("Usually here %s", hours))
 				elseif last then e.sub:SetText(W.Lf("Last driver seen %s. Drivers appear here as soon as they open.", last))
-				else e.sub:SetText(W.Lf("Drivers show up here the moment they go online. Fares from %s.", money(N(W.MIN_PRICE) or 5000))) end
-			else e.sub:SetText(W.Lf("Drivers show up here the moment they go online. Fares from %s.", money(N(W.MIN_PRICE) or 5000))) end
+				else e.sub:SetText(W.L["Drivers show up here the moment they go online."]) end
+			else e.sub:SetText(W.L["Drivers show up here the moment they go online."]) end
 			-- the quiet OpenMap line under "Why?": only when it fits without touching a gap (12 under the heading, 12
 			-- above the main button, no line on another); if not, the round icon gives way first (the title moves up), and
 			-- if there is still no room the line is not shown here.

@@ -230,7 +230,7 @@ D.screens.sheet = function(parent)
 			s.priceNote:SetText(W.Lf("Wyft's lowest fare is %s: it'll be %s", money(floor), money(floor)))
 			s.priceNote:SetTextColor(T.RGB("muted"))
 		else
-			s.priceNote:SetText(W.Lf("Wyft's lowest fare is %s", money(floor)))
+			s.priceNote:SetText(W.L["Type 0 to summon for free"])
 			s.priceNote:SetTextColor(T.RGB("muted"))
 		end
 		local name = s.service:Text()
@@ -337,7 +337,7 @@ D.screens.sheet = function(parent)
 		if not s.check() then return end
 		local c = Char()
 		if not c then return end
-		local copper = W.ParseMoney(s.price:Text()) or W.MIN_PRICE or 5000
+		local copper = W.ParseMoney(s.price:Text()) or tonumber(c.price) or 5000
 		local floor = W.MIN_PRICE or 5000
 		if copper < floor then
 			copper = floor

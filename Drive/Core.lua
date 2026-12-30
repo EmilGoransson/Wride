@@ -417,7 +417,7 @@ function DR.char()
 		c.crew = clean
 	end
 	local price = tonumber(c.price)
-	if not price or price ~= price or price < (W.MIN_PRICE or 5000) then c.price = W.MIN_PRICE or 5000 end
+	if not price or price ~= price or price < 0 then c.price = 5000 end
 	if c.mode ~= "sell" and c.mode ~= "raid" then c.mode = "sell" end
 	-- the chosen summoners (full names, cast order) and the stations switched off
 	if type(c.summoners) ~= "table" then c.summoners = {} end
