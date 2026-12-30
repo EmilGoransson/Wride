@@ -37,7 +37,7 @@ local SlotsMod = W.Mod("Net.ChannelSlots")
 local now = BaseMod.now
 
 local K = {
-	WORD = "WuberStop",  -- + H or A + a number; no word of the walk (Net.Channels), so no older version takes it for one
+	WORD = "WyftStop",   -- + H or A + a number; no word of the walk (Net.Channels), so no older version takes it for one
 	RINGS = { 100, 400, 1600 }, -- stops of each ring; each is part of the next
 	DAYS = 25,           -- the numbers of this many days differ
 	DAY_FROM = 32400,    -- s after midnight UTC at which the day changes (09:00: a quiet hour in Europe and in America)

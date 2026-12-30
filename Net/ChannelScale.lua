@@ -336,6 +336,11 @@ BeaconsMod.scaleHeard = function(d, f, via)
 	-- name heard before; it names its place as a whisper does)
 	if via == "CHANNEL" and not d.viaComm then
 		local l = SlotsMod.lastChan and SlotsMod.lastChan()
+		if l and W.IsWuberChannel and W.IsWuberChannel(l) then -- (no place of our walk; heard there all the same)
+			d.chanAt, d.chanName, d.chanOn = d.heard, d.chanName or l, d.chanOn or {}
+			d.chanOn[l] = { at = d.heard, rides = BeaconsMod.Riding(d) }
+			return
+		end
 		local i = l and SlotsMod.placeOf and SlotsMod.placeOf(l)
 		d.chanAt, d.chanPlace, d.chanName = d.heard, i, l
 		-- (2.9.9, Net.Beacons RidesHere: each name with when, and whether that D told of a ride on the way)
@@ -362,7 +367,8 @@ end
 
 -- The ring layer's expiry pass: a row last heard on a name of the walk lives K.TTL s since then (false: today's rule).
 function Mod.lives(d, t)
-	if type(d) ~= "table" or not d.chanAt or not d.chanPlace then return false end -- (WuberNet: no place, today's rule)
+	local wuber = type(d) == "table" and d.chanOn and W.WuberChannel and d.chanOn[(W.WuberChannel() or ""):lower()]
+	if type(d) ~= "table" or not d.chanAt or not (d.chanPlace or wuber) then return false end -- (WuberNet: no place, today's rule)
 	if not (SlotsMod.on and SlotsMod.on()) then return false end
 	if t - d.chanAt > K.TTL then return false end
 	-- (v2: once this client has left the name the row was heard on, K.AFTER_LEAVE s more at most; 2.9.11: a driver heard on

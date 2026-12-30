@@ -88,7 +88,7 @@ function W.WireVersion()
 	return v
 end
 W.PREFIX = "WUBER"      -- addon message prefix (registered at login)
-W.CHANNEL = "WuberNet"  -- the hidden chat channel the network runs on
+W.CHANNEL = "WyftNet"   -- Wyft's own hidden chat channel; Wuber's is only listened to (Net.Listen)
 W.PROTO = 1             -- protocol version carried in every message
 -- The founder's characters (keys as W.Key): crowned, brightest glow. Checked locally against
 -- the names the game reports, so nobody can claim it over the network. Another player's name

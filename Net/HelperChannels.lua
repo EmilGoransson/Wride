@@ -46,7 +46,7 @@ end
 local function walkName(name, faction)
 	if type(name) ~= "string" or #name > K.NAME_MAX then return false end
 	local low = name:lower()
-	return low == "wubernet" or low:match("^wuber%a+" .. faction:lower() .. "%d*$") ~= nil
+	return low == "wyftnet" or low:match("^wyft%a+" .. faction:lower() .. "%d*$") ~= nil
 end
 
 local function ownDead(world, name)

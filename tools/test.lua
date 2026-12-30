@@ -128,5 +128,94 @@ do
 		ok("free: driver code loaded", false)
 	end
 end
+-- channels: Wyft speaks on its own, and only listens on Wuber's
+do
+	local function ok(label, good) if not good then failed = failed + 1 end print((good and "ok   " or "FAIL ") .. label) end
+	local C = W.Mod("Net.Channels")
+	ok("chan: own walk", C.Name(1, "H") == "WyftRideH")
+	ok("chan: own start name", W.CHANNEL == "WyftNet")
+	ok("chan: Wuber's name is not one Wyft speaks on", not C.isName("WuberRideH") and not C.isName("WuberNet"))
+	local joins, leaves, on, id = {}, {}, true, {}
+	W.Faction = function() return "Horde" end
+	W.OnNetwork = function() return on end
+	W.InBattleground = function() return false end
+	GetChannelName = function(n) return id[n] or 0 end
+	JoinTemporaryChannel = function(n) joins[#joins + 1] = n id[n] = 4 end
+	LeaveChannelByName = function(n) leaves[#leaves + 1] = n id[n] = nil end
+	C_AddOns = { IsAddOnLoaded = function() return false end }
+	ok("chan: listens to Wuber's", W.ListenWuber and W.WuberChannel() == "WuberRideH")
+	if W.ListenWuber then
+		W.ListenWuber() W.ListenWuber()
+		ok("chan: joined once", table.concat(joins, ",") == "WuberRideH")
+		on = false W.ListenWuber()
+		ok("chan: left when off the network", table.concat(leaves, ",") == "WuberRideH")
+	end
+end
+-- a Wuber driver's word never moves a Wyft rider to another of Wyft's channels
+do
+	local S = W.Mod("Net.ChannelSlots")
+	local mine = driver("Wyft Lock", 100) mine.chanOn = { wyftrideh = {} }
+	local theirs = driver("Wuber Lock", 100) theirs.chanOn = { wuberrideh = {} }
+	W.drivers = { [mine.key] = mine, [theirs.key] = theirs }
+	S.noteNamed(mine.key, 1) S.noteNamed(theirs.key, 2)
+	local counts, total = S.named()
+	local good = total == 1 and counts[1] == 1 and not counts[2]
+	if not good then failed = failed + 1 end
+	print((good and "ok   " or "FAIL ") .. "chan: only Wyft drivers name a channel (" .. tostring(total) .. ")")
+end
+-- both channels: what goes on Wyft's channel is said once on Wuber's too, inside the same limit
+do
+	local function ok(label, good) if not good then failed = failed + 1 end print((good and "ok   " or "FAIL ") .. label) end
+	local C, S, T, Sc, B = W.Mod("Net.Channels"), W.Mod("Net.ChannelSlots"), W.Mod("Net.Transport"), W.Mod("Net.ChannelScale"), W.Mod("Net.Base")
+	local clock, sent, answer = 5000, {}, {}
+	GetTime = function() return clock end
+	GetChannelList = function() return 3, "WyftRideH", false, 4, "WuberRideH", false end
+	GetChannelName = function(n) return ({ WyftRideH = 3, WuberRideH = 4 })[n] or 0 end
+	C_ChatInfo = { SendAddonMessage = function(_, text, chan, target)
+		sent[#sent + 1] = { kind = text:match("^(%a+)"), text = text, on = target, chan = chan }
+		return answer[target] or 0
+	end }
+	W.CHANNEL, W.net.cantSend = "WyftRideH", false
+	W.OnNetwork, W.ChannelIndex = function() return true end, function() return 3 end
+	local maySend = S.maySend
+	S.maySend = function() return true end
+	local function say(...) sent = {} clock = clock + 61 local r = W.SendChannel(...) for _ = 1, 5 do clock = clock + 2 W.FlushQueue() end return r end
+	local function on(id) local n = 0 for _, m in ipairs(sent) do if m.on == id then n = n + 1 end end return n end
+	local f = {} for i = 1, 27 do f[i] = "" end f[1], f[7], f[27] = "Ratchet", "open", "2"
+	say("D", unpack(f, 1, 27))
+	ok("both: driver heard on both (" .. on(3) .. "+" .. on(4) .. ")", on(3) == 1 and on(4) == 1)
+	local copy for _, m in ipairs(sent) do if m.on == 4 then copy = m end end
+	local _, _, g = W.Decode(copy and copy.text or "")
+	ok("both: Wuber's copy names Wuber's first channel", g and g[27] == "1")
+	say("Q", "", "", "", "", "", "", "2.9.31", "ab12")
+	ok("both: rider asks on both", on(3) == 1 and on(4) == 1)
+	say("X")
+	ok("both: closing is told on both", on(3) == 1 and on(4) == 1)
+	clock = clock + 61 sent = {}
+	for i = 1, 12 do f[5] = tostring(i) W.SendChannel("D", unpack(f, 1, 27)) clock = clock + 2 W.FlushQueue() clock = clock + 2 W.FlushQueue() end
+	ok("both: at most 6 a minute together (" .. #sent .. ")", #sent <= 6 and on(4) > 0)
+	answer[4] = 8 say("D", unpack(f, 1, 27))
+	ok("both: Wuber's channel full does not stop ours", on(4) == 1 and C.room())
+	clock = clock + 30 sent = {}
+	W.SendChannel("D", unpack(f, 1, 27)) clock = clock + 2 W.FlushQueue()
+	ok("both: ... and gets no copy for a minute (" .. on(3) .. "+" .. on(4) .. ")", on(3) == 1 and on(4) == 0)
+	answer = {} clock = clock + 2000
+	-- a refusal on Wuber's channel says nothing about ours
+	local refused = W.net.chanRefused or 0
+	B.channelSent(false, "WuberRideH", true)
+	ok("both: refused there is no fault of ours", (W.net.chanRefused or 0) == refused)
+	S.maySend = maySend
+	-- drivers heard on Wuber's channel say they are still there every 5 min: their row must live that long
+	local d = driver("Far Lock", 100) d.heard = clock
+	W.Mod("Net.Beacons").scaleHeard(d, {}, "CHANNEL")
+	S.heard("D", "far lock", { [7] = "open" }, "WuberRideH", 4)
+	d.chanAt, d.chanOn = nil, nil
+	W.Mod("Net.Beacons").scaleHeard(d, { [27] = "1" }, "CHANNEL")
+	ok("both: a Wuber driver stays listed 10 min", Sc.lives(d, clock + 600) == true and not Sc.lives(d, clock + 700))
+	-- a Wyft driver heard on both is still a Wyft driver
+	local two = driver("Two Lock", 100) two.chanOn = { wyftrideh = {}, wuberrideh = {} }
+	W.drivers = { [two.key] = two } S.noteNamed(two.key, 1)
+	ok("both: heard on both is still Wyft's", select(2, S.named()) == 1)
+end
 if W.lastError then print("lastError: " .. tostring(W.lastError)) end
 os.exit((failed == 0 and #problems == 0) and 0 or 1)

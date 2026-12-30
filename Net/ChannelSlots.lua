@@ -109,7 +109,7 @@ if W.CHANNEL_SLOTS_ON == nil then W.CHANNEL_SLOTS_ON = true end
 -- (Mod.bridgeOn, Mod.riderBridgeOn, Mod.oneSlotSwap, coldNod); whatever this file says of WuberNet holds only while it is on.
 if W.CHANNEL_OLD_ON == nil then W.CHANNEL_OLD_ON = false end
 -- ... but for a rider's one question there (Mod.oldVisit), as long as drivers of 2.6.5 to 2.9.19 are about.
-if W.CHANNEL_OLD_ASK == nil then W.CHANNEL_OLD_ASK = true end
+if W.CHANNEL_OLD_ASK == nil then W.CHANNEL_OLD_ASK = false end
 
 local K = {
 	STANDBY = 1,        -- names an open driver holds after LIVE (NEXT)
@@ -260,7 +260,7 @@ end
 -- WuberNet, the name 2.6.4 and older clients sit on: no place of the walk (faction first), only the bridge's.
 local function oldName()
 	local C = chan()
-	return (type(C.CHK) == "table" and C.CHK.OLD) or "WuberNet"
+	return (type(C.CHK) == "table" and C.CHK.OLD) or "WyftNet"
 end
 local function isOld(l) return l ~= nil and l == oldName():lower() end
 
@@ -536,7 +536,14 @@ end
 -- liar nobody lists, name nothing.
 local function isVoice(key)
 	local d = type(W.drivers) == "table" and W.drivers[key] or nil
-	return type(d) == "table" and not d.told and d.state == "open"
+	if type(d) ~= "table" or d.told or d.state ~= "open" then return false end
+	-- (a driver heard on Wuber's channel is Wuber's: the place they name is on Wuber's walk, not ours)
+	local wuber = false
+	for name in pairs(d.chanOn or {}) do
+		if name:find("^wyft") then return true end -- (Wyft drivers speak on both)
+		wuber = wuber or name:find("^wuber") ~= nil
+	end
+	return not wuber
 end
 
 -- (2.9.11) Whether place i gives this rider nothing (the header's deaf name).
@@ -1557,6 +1564,11 @@ function Mod.heard(kind, key, f, chanName, localID)
 	S.lastChan = l
 	if not Mod.on() then return nil end
 	local C = chan()
+	if l and key and (kind == "D" or kind == "X") and W.IsWuberChannel and W.IsWuberChannel(l) then
+		-- (who is open there: so Wyft and Wuber drivers share the answers to a rider's question)
+		S.openOn[l] = S.openOn[l] or {}
+		S.openOn[l][key] = (kind == "D" and type(f) == "table" and f[7] == "open") and now() or nil
+	end
 	if not l or not (C.isName and C.isName(l)) then return nil end
 	S.msgAt[l], S.deaf[l], S.wasDeaf[l] = now(), nil, nil -- (B13 v4: the name delivered a message)
 	if kind == "D" and isOld(l) then S.visitD, S.visited[key] = S.visitD or now(), now() end

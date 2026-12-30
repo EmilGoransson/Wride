@@ -76,8 +76,8 @@ local Mod = W.Module("Net.Channels", { "Core.Base", "Net.Base" })
 if W.CHANNEL_CYCLE_ON == nil then W.CHANNEL_CYCLE_ON = true end
 
 local CHK = {
-	OLD = "WuberNet",     -- 2.6.4 and older clients only know it: no place in the walk, only the bridge's name (Net.ChannelSlots)
-	PREFIX = "Wuber",     -- every name says openly whose it is
+	OLD = "WyftNet",      -- 2.6.4 and older clients only know it: no place in the walk, only the bridge's name (Net.ChannelSlots)
+	PREFIX = "Wyft",      -- every name says openly whose it is
 	-- The words of the walk, place 1 on. Name(i, f) = PREFIX .. WORDS[k] .. faction letter (.. a round number after
 	-- the first round). Past the words the list goes on with numbers, so it never ends.
 	WORDS = { "Ride", "Lift", "Road", "Trip", "Fare", "Route", "Wheel", "Lane", "Mile", "Path", "Hop", "Way" },
@@ -1823,14 +1823,28 @@ end
 -- the tests' own allowance (CHK.TEST_MAX in CHK.TEST_WINDOW s), past an outage's rest, never past a hold (B5 v3). Mod.copyTo
 -- (Net.ChannelScale): the lower name her D's copies go to; a send there while no test runs is a copy. A D
 -- dropped here marks her row dirty.
+local wuberUntil, wuberHold = 0, CHK.HOLD
+-- Net.Transport: the game throttled a copy on Wuber's channel: no copies for a while, longer each time.
+function Mod.wuberThrottled()
+	local t = now()
+	if t - wuberUntil > CHK.HOLD_RESET then wuberHold = CHK.HOLD end
+	wuberUntil = t + wuberHold
+	wuberHold = math.min(wuberHold * 2, CHK.HOLD_MAX)
+end
 function Mod.mayTransmit(kind, test, name)
 	if not W.CHANNEL_CYCLE_ON then return true end
 	local t = now()
-	if kind == "X" then
+	if kind == "X" and not (W.IsWuberChannel and W.IsWuberChannel(name)) then
 		prune(t)
 		sentAt[#sentAt + 1] = t
 		stats.sent = stats.sent + 1
 		Mod.dirty = false
+		return true
+	end
+	-- (a copy on Wuber's channel: a place in the same minute, but no word on the state of ours)
+	if W.IsWuberChannel and W.IsWuberChannel(name) then
+		if t < holdUntil or t < wuberUntil or prune(t) >= CHK.PER_MIN then return false end
+		sentAt[#sentAt + 1] = t
 		return true
 	end
 	-- (faction first: the bridge's sends on WuberNet are no tests: B4, inside the one minute's budget)

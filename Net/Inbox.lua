@@ -135,6 +135,9 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			return
 		end
 	end
+	local onWuber = chan == "CHANNEL" and not viaComm and W.IsWuberChannel ~= nil
+		and W.IsWuberChannel(chanName and chanName ~= "" and chanName or W.Mod("Net.ChannelSlots").nameOf(nil, localID))
+	if key == myKey() and onWuber then return end -- (our copy: no word on our own channel)
 	if key == myKey() then -- our own echo
 		if viaComm then
 			comm.echoAt = now()
@@ -230,7 +233,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		elseif not viaComm then
 			local slots = W.Mod("Net.ChannelSlots")
 			local on = slots.nameOf and slots.nameOf(chanName, localID)
-			if on and on ~= "wubernet" then W.net.riderAskAt = now() end
+			if on and on ~= "wyftnet" then W.net.riderAskAt = now() end
 		end
 		-- 2.3.2: field 2 "0" hides a listed Pioneer's emblem (FX.Emblem; it can never give one)
 		if W.EmblemHeard then W.Safe("emblem", W.EmblemHeard, key, f[2]) end
@@ -347,7 +350,7 @@ W.On("CHAT_MSG_CHANNEL_NOTICE_USER", function(kind, target, _, chanString, who, 
 		-- (B8 v4) with the walk on, a password on any other name of ours is a lock (above); the owner's clear stays for
 		-- WuberNet as released
 		local about = ((str(chanBase) and chanBase ~= "") and chanBase or str(chanString) or ""):gsub("^%d+%.%s*", "")
-		if W.CHANNEL_CYCLE_ON and about:lower() ~= "wubernet" then return end
+		if W.CHANNEL_CYCLE_ON and about:lower() ~= "wyftnet" then return end
 		BaseMod.channelPassword(false)
 	end
 end)
