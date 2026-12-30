@@ -258,7 +258,7 @@ local function build()
 		local b = G.Button(win, WIDE[tab], 28, "plain", words[tab], function() UI.SelectTab(tab) end)
 		win.tabs[tab] = b
 	end
-	win.close = G.Button(win, BUTTON, BUTTON, "plain", "\195\151", function() UI.Toggle(false) end)
+	win.close = G.Round(win, BUTTON, "cross", 18, "white", 0.1, function() UI.Toggle(false) end)
 	win.close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -14)
 	T.Tip(win.close, W.L["Close"])
 	win.refresh = newRefresh(win)

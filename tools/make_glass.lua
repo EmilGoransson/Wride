@@ -68,3 +68,11 @@ write("swirl", function(x, y)
 		return false
 	end)
 end, SW)
+-- the close button's cross, in lines as thin as the swirl's: a letter of the font would not sit in the middle
+write("cross", function(x, y)
+	return cover(x, y, function(a, b)
+		a, b = math.abs(a - SW / 2), math.abs(b - SW / 2)
+		local on = math.min((a + b) / 2, 7) -- (the nearest point of the arm, which goes 7 out both ways)
+		return (a - on) ^ 2 + (b - on) ^ 2 <= 1.25 ^ 2
+	end)
+end, SW)

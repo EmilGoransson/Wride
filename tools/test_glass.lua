@@ -348,6 +348,11 @@ do -- the round button asks every driver, and is blue while they answer; it stay
 	ok("refresh: too soon: it stays grey", asked == 4 and b.lit == false)
 	M.run(4)
 	W.Ping = ping
+	for name, button in pairs({ close = WuberFrame.close, refresh = b }) do
+		local i = button.icon
+		ok("round: the picture is in the middle (" .. name .. ")", i:GetLeft() - button:GetLeft() == button:GetRight() - i:GetRight()
+			and button:GetTop() - i:GetTop() == i:GetBottom() - button:GetBottom())
+	end
 	redraw() clean("refresh")
 end
 do -- the press on Request that takes the keyboard from the search box moves nothing under the pointer
@@ -1331,12 +1336,10 @@ start("WARLOCK")
 M.run(20)
 UI.Toggle(true)
 for _, b in pairs(WuberFrame.tabs) do b.label.text = "" end
-WuberFrame.close.label.text = ""
 M.run(5)
 eq("late font: the Ride tab has its word", WuberFrame.tabs.Ride.label:GetText(), "Ride")
 eq("late font: the Drive tab has its word", WuberFrame.tabs.Drive.label:GetText(), "Drive")
 eq("late font: the Settings tab has its word", WuberFrame.tabs.Settings.label:GetText(), "Settings")
-ok("late font: the close button has its cross", WuberFrame.close.label:GetText() ~= "")
 clean("late font")
 
 print(failed == 0 and "all passed" or failed .. " failed")
