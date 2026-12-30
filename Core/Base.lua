@@ -6,7 +6,7 @@
 --   W.CheckVigCode, W.VigSpelling, W.VigProof, W.UnlockVig, W.VigFlag, W.VIG_REVOKED, W.MIN_PRICE,
 --   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.SERVER_TYPES, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.RulesetDoubt, W.RulesetSure, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
---   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn,
+--   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn,
 --   W.BALLER_HOUR_TIP, W.WUBER_HOUR_PRICE, W.BallerTipFor, W.RealmClock, W.RealmDay, W.WuberHourWindow, W.WuberHourHeard, W.CheckWuberHour
 -- Internals: (none)
 -- Uses: (none)
@@ -881,9 +881,6 @@ function W.CheckWuberHour()
 end
 W.BALLER_SHADES_SECS = 3 * 86400
 W.BALLER_SHADES_EVERY = 1200 -- s: the shades still worn are told to the channel at most this often (Net.Rides, kind U "4")
-W.BALLER_BADGE_TEX = "Interface\\AddOns\\Wyft\\Media\\badge_baller_silver"
-W.BALLER_SHADES_TEX = "Interface\\AddOns\\Wyft\\Media\\fx\\baller_shades"
-W.XMAS_HAT_TEX = "Interface\\AddOns\\Wyft\\Media\\fx\\xmas_hat"
 
 -- 2.9.0 Christmas hat: server time decides 24 & 25 Dec (falls back to local date if server time is missing),
 -- repeats every year, turns off on 26 Dec. Session-only preview override via /wuber xmas.
@@ -954,8 +951,6 @@ W.GLOW = {
 	NOVA_BACK = 6,         -- bars after SUPERNOVA burns out (BLAZING), and it builds again
 	TICK_CAP = 120,        -- most seconds one tick may add to the road clock
 	VER = "2.9.0",         -- the first Wyft that knows GLOW UP
-	TEX = "Interface\\AddOns\\Wyft\\Media\\fx\\glow_ui", -- the screens' atlas (rider sign, tier badges)
-	ART = "Interface\\AddOns\\Wyft\\Media\\fx\\glow_up\\", -- the over-head sheets (FX.Nameplates GL.SHEETS)
 	STARS = 5,             -- gold stars over every lit driver, at every tier (never fewer)
 	STAR_BOOST = 1.25,     -- the stars drawn this much bigger and brighter than the art's own size and light
 	MAX_PLATES = 8,        -- at most this many glows over heads at once (pooled)
