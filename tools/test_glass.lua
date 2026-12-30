@@ -420,6 +420,11 @@ local sound = W.db.sound
 M.click(shows("Sounds").parent)
 eq("settings: sounds", W.db.sound, not sound)
 local size = shows("Window size").parent
+for name, button in pairs({ more = size.more, less = size.less }) do
+	local i = button.icon
+	ok("settings: the picture is in the middle (" .. name .. ")", math.abs((i:GetLeft() + i:GetRight()) - (button:GetLeft() + button:GetRight())) < 0.001
+		and math.abs((i:GetTop() + i:GetBottom()) - (button:GetTop() + button:GetBottom())) < 0.001)
+end
 M.click(size.less) M.run(1)
 eq("settings: window size", W.db.scale, 0.9)
 eq("settings: ... is used", WuberFrame:GetScale(), 0.9)

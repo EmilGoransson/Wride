@@ -76,3 +76,13 @@ write("cross", function(x, y)
 		return (a - on) ^ 2 + (b - on) ^ 2 <= 1.25 ^ 2
 	end)
 end, SW)
+-- the plus and the minus of a value in Settings, for the same reason
+local function bar(along, across) return math.max(0, along - 8) ^ 2 + across ^ 2 <= 1.25 ^ 2 end
+for name, both in pairs({ plus = true, minus = false }) do
+	write(name, function(x, y)
+		return cover(x, y, function(a, b)
+			a, b = math.abs(a - SW / 2), math.abs(b - SW / 2)
+			return bar(a, b) or both and bar(b, a)
+		end)
+	end, SW)
+end
