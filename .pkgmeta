@@ -1,4 +1,4 @@
-package-as: WyftLight
+package-as: Wride
 manual-changelog: CHANGELOG.md
 ignore:
   - README.md

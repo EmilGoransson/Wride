@@ -660,7 +660,7 @@ local function tooltip(self)
 		lines[#lines + 1] = " "
 		lines[#lines + 1] = shown
 	end
-	Th.TipShow(self, (type(plan.title) == "string" and plan.title ~= "") and plan.title or W.L["Wyft driving"], lines, "ANCHOR_TOPLEFT")
+	Th.TipShow(self, (type(plan.title) == "string" and plan.title ~= "") and plan.title or W.L["Wride driving"], lines, "ANCHOR_TOPLEFT")
 end
 
 -- The look: the glass panel, a line along the bottom, a title and the words under it

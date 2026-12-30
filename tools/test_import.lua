@@ -4,7 +4,7 @@ W.OnLogin = function(f) login = f end
 W.L = setmetatable({}, { __index = function(_, k) return k end })
 StaticPopupDialogs = {}
 StaticPopup_Show = function(name) popped = name end
-assert(loadfile("Core/Import.lua"))("WyftLight", W)
+assert(loadfile("Core/Import.lua"))("Wride", W)
 
 local function fresh() return { milestones = {}, totals = { rides = 0 }, rides = {}, flights = {}, favs = {}, drive = { stats = { rides = 0 } } } end
 local bad = 0
@@ -35,4 +35,10 @@ W.db = fresh()
 W.db.totals.rides, W.db.rides = 30, { "mine" }
 login()
 check("never replaces a longer history", W.db.totals.rides == 30 and W.db.rides[1] == "mine")
+-- Wride started without Wyft Light, its old name: the progress comes over once, beside Wuber's
+W.db, WuberDB = fresh(), nil
+WyftLightDB = { milestones = { first = 5 }, totals = { rides = 7 }, rides = { "x" }, favs = { ["light pal"] = true } }
+login()
+check("Wyft Light progress copied", W.db.totals.rides == 7 and W.db.favs["light pal"] and W.db.milestones.first == 5 and W.db.importedWyftLight and not W.db.importedWuber)
+WyftLightDB = nil
 os.exit(bad == 0 and 0 or 1)

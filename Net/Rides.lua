@@ -1707,7 +1707,7 @@ function W.ValidateThankText(text)
 		return false, W.L["That message is too long (at most 255 bytes)."]
 	end
 	if isThankRequest(cleaned) then
-		return false, W.L["A driver's Wyft would read this as a new request. Try other words."]
+		return false, W.L["A driver's Wride would read this as a new request. Try other words."]
 	end
 	return true, cleaned
 end

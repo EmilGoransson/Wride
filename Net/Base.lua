@@ -849,7 +849,7 @@ local fb = {
 	bounceAt = {},     -- key -> when a whisper of mine to them last came back "No player named"
 	unreached = {},    -- key -> { at, n, ... }: a driver whose name bounced and none of my whispers got to since (Net.Beacons Reach)
 }
-W.fallback = fb -- read by the tests and /wyft status
+W.fallback = fb -- read by the tests and /wride status
 
 -- Whether a player's name bounced ("No player named") and she is still left alone at time t: the 5 minutes (a founder: 30)
 -- of fb.offlineUntil, or the longer wait of a name that bounced again (fb.bounced[key].till, set by Net.Rides).
@@ -1241,7 +1241,7 @@ local bar = { on = false, n = 0, untilT = 0, leaving = false } -- a channel the 
 
 -- Said instead of the 10-channels line when the join was refused for a password (requests go by whisper,
 -- the same as with no channel at all).
-local LOCKED_LINE = "The Wyft channel has a password; requests still work by whisper."
+local LOCKED_LINE = "The Wride channel has a password; requests still work by whisper."
 local lastClear, clearLater -- when this character last cleared a password, and whether one more clear is waiting (Mod.channelPassword)
 
 -- A notice of a password on our channel (Net.Inbox). refused = false: a password was set; when we own the channel,
@@ -1648,7 +1648,7 @@ function W.CheckChannel(tryJoin)
 					W.net.lockedSaid = true
 					W.Print(LOCKED_LINE)
 				else
-					W.Print("Couldn't join the Wyft network. You may be in 10 chat channels already. You may see fewer drivers, but requests still work by whisper.")
+					W.Print("Couldn't join the Wride network. You may be in 10 chat channels already. You may see fewer drivers, but requests still work by whisper.")
 				end
 			end
 		end)

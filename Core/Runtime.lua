@@ -809,7 +809,7 @@ local function ownLine()
 		local path, n = line:match("([%w_/\\%.%-]+%.lua)[\"%]]*:(%d+)")
 		local file, pos = nil, 1
 		while path do
-			local s, e = path:find("WyftLight[/\\]", pos)
+			local s, e = path:find("Wride[/\\]", pos)
 			if not s then break end
 			if s == 1 or path:sub(s - 1, s - 1):find("[/\\]") then file = path:sub(e + 1) end
 			pos = e + 1
@@ -861,7 +861,7 @@ local function noteBlocked(func)
 	lastHandled = at
 	local gh = type(geterrorhandler) == "function" and geterrorhandler() or nil
 	if type(gh) == "function" then
-		pcall(gh, "Wyft: the game blocked " .. func .. (where and (" (from " .. where .. ")") or ""))
+		pcall(gh, "Wride: the game blocked " .. func .. (where and (" (from " .. where .. ")") or ""))
 	end
 end
 
@@ -887,7 +887,7 @@ local function onBlocked(addon, func)
 	if cap and QUIET[cap] then return end
 	-- each message at most once per session, even after Try again (W.RetryBlocked clears
 	-- W.blocked, not this); a block the game doesn't name ("UNKNOWN()") in plain words
-	local text = func:find("UNKNOWN", 1, true) and W.L["the game blocked one of Wyft's actions."]
+	local text = func:find("UNKNOWN", 1, true) and W.L["the game blocked one of Wride's actions."]
 		or W.Lf("the game blocked %s.", func)
 	if saidBlocked[text] then return end
 	saidBlocked[text] = true

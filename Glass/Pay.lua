@@ -1,6 +1,6 @@
 -- Module: Glass.Pay
 -- Purpose: what to pay and to whom: the total, the strip under the game's trade window, and opening the window for it.
---   Wyft never puts gold in a trade and accepts nothing: it only says what to type.
+--   Wride never puts gold in a trade and accepts nothing: it only says what to type.
 -- API: UI.TipPct, UI.SetTipPct, UI.TipFor, UI.PayTotal, UI.RaincheckLine, UI.OverpayLine, UI.TradePartnerOK, UI.OpenForPay
 -- Events: listens RIDE; the game's TRADE_SHOW, PLAYER_TRADE_MONEY, GROUP_ROSTER_UPDATE, TRADE_CLOSED
 -- From: Wuber's UI/Rider/Pay.lua
@@ -152,7 +152,7 @@ local function showStrip()
 	if total <= 0 and rain then words = rain
 	else words = (rv.payto and (W.Lf("Pay %s", rv.payto) .. ". ") or "") .. (rain and (rain .. ". ") or "") .. W.FareSteps(total) end
 	if early and total > 0 then words = words .. " " .. W.L["Pay once you've arrived."] end
-	drawStrip(W.Lf("Wyft: %s", words))
+	drawStrip(W.Lf("Wride: %s", words))
 end
 
 function UI.SetTipPct(pct)

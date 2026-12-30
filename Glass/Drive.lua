@@ -26,7 +26,7 @@ local WHY = W.LWords(function() return {
 	member = W.L["Only your crew's captain can add people"], name = W.L["Type a name first"],
 } end)
 
--- a crew offer to this player (they answer Yes in their own Wyft)
+-- a crew offer to this player (they answer Yes in their own Wride)
 function Mod.Offer(name)
 	name = (W.Str(name) or ""):gsub("^%s+", ""):gsub("%s+$", "")
 	local ok, why = call(DR.OfferCrew, name)

@@ -1,6 +1,6 @@
 -- Loads every file in the toc against a stub WoW API, then checks that drivers rank by price alone.
 -- usage: lua5.1 tools/test.lua [addonDir] [tocName]
-local dir, toc = arg[1] or ".", arg[2] or "WyftLight.toc"
+local dir, toc = arg[1] or ".", arg[2] or "Wride.toc"
 local stub
 stub = setmetatable({}, {
 	__index = function() return stub end, __call = function() return stub end, __newindex = function() end,
@@ -30,7 +30,7 @@ for line in io.lines(dir .. "/" .. toc) do
 	if file then
 		local chunk, err = loadfile(dir .. "/" .. file:gsub("\\", "/"))
 		local ok = chunk ~= nil
-		if chunk then ok, err = pcall(chunk, "WyftLight", W) end
+		if chunk then ok, err = pcall(chunk, "Wride", W) end
 		if not ok then failed = failed + 1 print("LOAD FAIL " .. file .. ": " .. tostring(err)) end
 	end
 end
@@ -128,13 +128,13 @@ do
 		ok("free: driver code loaded", false)
 	end
 end
--- channels: Wyft speaks on its own, and only listens on Wuber's
+-- channels: Wride speaks on its own, and only listens on Wuber's
 do
 	local function ok(label, good) if not good then failed = failed + 1 end print((good and "ok   " or "FAIL ") .. label) end
 	local C = W.Mod("Net.Channels")
 	ok("chan: own walk", C.Name(1, "H") == "WyftRideH")
 	ok("chan: own start name", W.CHANNEL == "WyftNet")
-	ok("chan: Wuber's name is not one Wyft speaks on", not C.isName("WuberRideH") and not C.isName("WuberNet"))
+	ok("chan: Wuber's name is not one Wride speaks on", not C.isName("WuberRideH") and not C.isName("WuberNet"))
 	local joins, leaves, on, id = {}, {}, true, {}
 	W.Faction = function() return "Horde" end
 	W.OnNetwork = function() return on end
@@ -154,14 +154,14 @@ end
 -- a Wuber driver's word never moves a Wyft rider to another of Wyft's channels
 do
 	local S = W.Mod("Net.ChannelSlots")
-	local mine = driver("Wyft Lock", 100) mine.chanOn = { wyftrideh = {} }
+	local mine = driver("Wride Lock", 100) mine.chanOn = { wyftrideh = {} }
 	local theirs = driver("Wuber Lock", 100) theirs.chanOn = { wuberrideh = {} }
 	W.drivers = { [mine.key] = mine, [theirs.key] = theirs }
 	S.noteNamed(mine.key, 1) S.noteNamed(theirs.key, 2)
 	local counts, total = S.named()
 	local good = total == 1 and counts[1] == 1 and not counts[2]
 	if not good then failed = failed + 1 end
-	print((good and "ok   " or "FAIL ") .. "chan: only Wyft drivers name a channel (" .. tostring(total) .. ")")
+	print((good and "ok   " or "FAIL ") .. "chan: only Wride drivers name a channel (" .. tostring(total) .. ")")
 end
 -- both channels: what goes on Wyft's channel is said once on Wuber's too, inside the same limit
 do
@@ -212,10 +212,10 @@ do
 	d.chanAt, d.chanOn = nil, nil
 	W.Mod("Net.Beacons").scaleHeard(d, { [27] = "1" }, "CHANNEL")
 	ok("both: a Wuber driver stays listed 10 min", Sc.lives(d, clock + 600) == true and not Sc.lives(d, clock + 700))
-	-- a Wyft driver heard on both is still a Wyft driver
+	-- a Wride driver heard on both is still a Wride driver
 	local two = driver("Two Lock", 100) two.chanOn = { wyftrideh = {}, wuberrideh = {} }
 	W.drivers = { [two.key] = two } S.noteNamed(two.key, 1)
-	ok("both: heard on both is still Wyft's", select(2, S.named()) == 1)
+	ok("both: heard on both is still Wride's", select(2, S.named()) == 1)
 end
 if W.lastError then print("lastError: " .. tostring(W.lastError)) end
 os.exit((failed == 0 and #problems == 0) and 0 or 1)

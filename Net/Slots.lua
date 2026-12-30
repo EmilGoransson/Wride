@@ -98,7 +98,7 @@ local function tip()
 	local free = W.FreeChannelSlots()
 	if not free or free >= SLOTS.WANTED then return end
 	c.slotTipShown = true
-	W.Print(W.Lf("Wyft works best with 3 free chat channel slots. You have %d free: leave a channel you don't use (type /leave and its number) for faster driver updates.", free))
+	W.Print(W.Lf("Wride works best with 3 free chat channel slots. You have %d free: leave a channel you don't use (type /leave and its number) for faster driver updates.", free))
 end
 
 W.OnLogin(function() W.After(SLOTS.SETTLE, tip) end)
@@ -157,7 +157,7 @@ local function trouble()
 end
 
 local function refusedLine()
-	return W.L["The game won't let you into Wyft's channels. Log out to the character screen and back in."]
+	return W.L["The game won't let you into Wride's channels. Log out to the character screen and back in."]
 end
 
 -- "refused" once in chat for a login: looked at a little after a refusal, and again while it may still become one.
@@ -184,8 +184,8 @@ function W.ChannelNote()
 	local why = trouble()
 	if why and not noteShown and W.InCombat() then return nil end
 	noteShown = why ~= nil
-	if why == "full" then return W.L["Too many chat channels for Wyft. Leave one: type /leave and its number."], why end
+	if why == "full" then return W.L["Too many chat channels for Wride. Leave one: type /leave and its number."], why end
 	if why == "refused" then return refusedLine(), why end
-	if why == "kept" then return W.L["Wyft isn't on its channel. It keeps trying; whispers still work."], why end
+	if why == "kept" then return W.L["Wride isn't on its channel. It keeps trying; whispers still work."], why end
 	return nil
 end

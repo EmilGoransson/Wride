@@ -471,7 +471,7 @@ local function resetRide(c)
 	-- (accept lower price) a deal is for one ride: a finished ride, or one never taken up in time, takes no deal along
 	if c.agreed and (c.state == "paid" or c.state == "done" or GetTime() - (tonumber(c.agreedAt) or 0) > DR.DEAL_KEEP) then dropDeal(c) end
 	if c.state == "paid" or c.state == "done" then c.heardVia, c.heardKind = nil, nil end
-	c.agreedPrice, c.wuberHour = nil, nil -- (2.9.6) the last ride's WYFT HOUR fare is no fare of this one
+	c.agreedPrice, c.wuberHour = nil, nil -- (2.9.6) the last ride's WRIDE HOUR fare is no fare of this one
 	c.paid, c.price, c.tries = 0, rideFare(c), 0
 	for k in RIDE_KEYS:gmatch("%S+") do if k == "|" and c.state == "lead" and c.wuberRide then break end c[k] = nil end
 end

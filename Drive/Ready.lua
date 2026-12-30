@@ -344,7 +344,7 @@ function DR.Readiness()
 	local ch = DR.char()
 	local lock = DR.Lock()
 	if lock == "rr" then add(false, W.L["Your old summoning addon is still on: it drives until you switch it off."]) end
-	if lock == "provider" then add(false, W.L["Another addon drives for Wyft now."]) end
+	if lock == "provider" then add(false, W.L["Another addon drives for Wride now."]) end
 	local runner = DR.Role() == "driver" and ch.captain == ""
 	if not DR.IsWarlock() and not runner then
 		add(ch.captain ~= "", ch.captain ~= "" and W.Lf("In %s's crew: you click the portal.", W.ShowName(ch.captain, "driver", "full"))
@@ -413,8 +413,8 @@ function DR.Readiness()
 		local apps = 0
 		for i = 2, #crew do if crew[i].app and crew[i].here then apps = apps + 1 end end
 		if apps > 0 then
-			add(heard >= apps, heard >= apps and W.L["Hearing Wyft from all of them."]
-				or W.Lf("Heard Wyft from %s of %s: is it on there?", heard, apps))
+			add(heard >= apps, heard >= apps and W.L["Hearing Wride from all of them."]
+				or W.Lf("Heard Wride from %s of %s: is it on there?", heard, apps))
 		end
 	end
 
@@ -552,7 +552,7 @@ W.Listen("PROVIDER", function(provider)
 		W.Fire("SETTINGS", "drive")
 		if not DR.providerTold then
 			DR.providerTold = true
-			DR.Alert(W.L["Another addon now drives for Wyft: your driving is closed."], "info")
+			DR.Alert(W.L["Another addon now drives for Wride: your driving is closed."], "info")
 		end
 		DR.Changed()
 	end

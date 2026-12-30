@@ -1171,7 +1171,7 @@ function Mod.noteVersion(key, kind, f)
 	end
 	if not S.oldAt then say("old_heard", kind) end
 	S.oldAt = now()
-	if not Mod.on() then return end -- (slots off: nothing saved; WyftDB gets no chanCycle from this alone)
+	if not Mod.on() then return end -- (slots off: nothing saved; WrideDB gets no chanCycle from this alone)
 	local ws = worldState() -- (the rider's bridge: her look in later sessions, K.OLD_DAYS)
 	if type(ws) == "table" then ws.oldHeardAt = clock() end
 end

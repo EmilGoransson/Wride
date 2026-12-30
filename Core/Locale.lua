@@ -363,24 +363,24 @@ function Locale.Command(rest)
 		end
 	end
 	if client == "enUS" then
-		W.Print(L["The game client is in English: Wyft shows English."])
+		W.Print(L["The game client is in English: Wride shows English."])
 	elseif offered then
 		local english = type(db) == "table" and db.showEnglish == true
 		if english and shown == "enUS" then
-			W.Print(W.Lf("Wyft shows English, as you chose. /wyft language on goes back to %s (%s), after a /reload.", name or client, client))
+			W.Print(W.Lf("Wride shows English, as you chose. /wride language on goes back to %s (%s), after a /reload.", name or client, client))
 		elseif english then
-			W.Print(W.Lf("Wyft shows English after a /reload. /wyft language on keeps %s (%s).", name or client, client))
+			W.Print(W.Lf("Wride shows English after a /reload. /wride language on keeps %s (%s).", name or client, client))
 		elseif shown == client then
-			W.Print(W.Lf("Wyft shows %s (%s). /wyft language off shows English instead, after a /reload.", name or client, client))
+			W.Print(W.Lf("Wride shows %s (%s). /wride language off shows English instead, after a /reload.", name or client, client))
 		else
-			W.Print(W.Lf("Wyft shows %s (%s) after a /reload. /wyft language off keeps English.", name or client, client))
+			W.Print(W.Lf("Wride shows %s (%s) after a /reload. /wride language off keeps English.", name or client, client))
 		end
 	elseif shown == client then
-		W.Print(W.Lf("Language test on: Wyft shows %s (%s). /wyft language off goes back to English.", name or client, client))
+		W.Print(W.Lf("Language test on: Wride shows %s (%s). /wride language off goes back to English.", name or client, client))
 	elseif type(db) == "table" and db.languageTest == true then
-		W.Print(W.Lf("Language test on: Wyft shows %s (%s) after a /reload.", name or client, client))
+		W.Print(W.Lf("Language test on: Wride shows %s (%s) after a /reload.", name or client, client))
 	else
-		W.Print(W.Lf("Wyft shows English: %s (%s) is not switched on yet. /wyft language on tries it.", name or client, client))
+		W.Print(W.Lf("Wride shows English: %s (%s) is not switched on yet. /wride language on tries it.", name or client, client))
 	end
 	return shown
 end

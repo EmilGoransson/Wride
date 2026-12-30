@@ -49,7 +49,7 @@ if not W.L then
 end
 local Mod = W.Module("Core.Base", {})
 W.ADDON = ADDON
-Wyft = W -- the one global (also read by tests and by /dump)
+Wride = W -- the one global (also read by tests and by /dump)
 
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
@@ -64,7 +64,7 @@ W.VERSION = "2.9.31"
 function W.IsTestBuild()
 	local get = type(C_AddOns) == "table" and C_AddOns.GetAddOnMetadata or nil
 	if type(get) ~= "function" then return false end
-	local ok, v = pcall(get, ADDON, "X-Wyft-Test-Build")
+	local ok, v = pcall(get, ADDON, "X-Wride-Test-Build")
 	return ok and v == "1"
 end
 -- TEST BUILDS ONLY: the two-account test (W.LabCrewWaiver, set for the session and counted only beside the
@@ -723,7 +723,7 @@ W.DEFAULTS = {
 	pos = nil,              -- the window's place: { point, relPoint, x, y }
 	scale = nil,            -- nil: fits the screen (W.AutoScale)
 	sound = true,
-	soundMaster = false,    -- true: Wyft's sounds play on the Master channel
+	soundMaster = false,    -- true: Wride's sounds play on the Master channel
 	leadSound = true,       -- the sound for a new chat request
 	driverSounds = "all",   -- driver sounds: "all", "fares" (fares only), or "off"
 	mapPins = true,         -- drivers on the world map
@@ -769,21 +769,21 @@ W.DEFAULTS = {
 	reduceMotion = false,   -- "Reduce motion": pages and sheets fade in place, nothing travels (T.ReduceMotion)
 	advanced = nil,         -- Simple or Advanced (W.Advanced): W.InitDB makes it false the first time; never filled from here
 	groupShare = true,      -- "Share drivers with my guild and group" (Net.GroupRoute): on, a hidden Q or K asks the guild and group about drivers; off, none sent or answered
-	heardSellers = true,    -- the "Heard in chat" block (Net.Heard): on by default; sellers heard in public chat are listed when no Wyft driver is open (never as drivers)
-	thankSellers = true,    -- "Say thanks to drivers without Wyft" (Net.Heard): the card after a summon from a seller heard in chat; the player sends the words
+	heardSellers = true,    -- the "Heard in chat" block (Net.Heard): on by default; sellers heard in public chat are listed when no Wride driver is open (never as drivers)
+	thankSellers = true,    -- "Say thanks to drivers without Wride" (Net.Heard): the card after a summon from a seller heard in chat; the player sends the words
 	acceptSeller = false,   -- "Accept the invite of a seller I whispered" (Net.Heard): off by default; on, the group invite of the exact player whispered from "Heard in chat", once, for 5 minutes
-	groupFinder = false,    -- the Group Finder preview (draft, Net.GroupFinder): off by default; on, Wyft may search and delist from clicks
+	groupFinder = false,    -- the Group Finder preview (draft, Net.GroupFinder): off by default; on, Wride may search and delist from clicks
 	simpleNote = nil,       -- true while a player whose saved data is older than Simple mode has not been told yet
 	showNotes = true,       -- "Show my notes on players" (Net.Notes): marks and lines from the player's own private notes; they never leave the PC
 	suggestions = true,     -- "Suggestions" (UI.Rider.Home / Cards): "For you" suggestions on Ride home
-	mageTip = true,         -- (2.7.7) "Mage tip" (UI.Bird, under Wyft Eats in Settings): the card that tells a Mage they can deliver with Wyft Eats
-	helperCardLaterAt = nil, -- "Get Wyft Helper" card (UI.Bird): time() when "Not now" was clicked (3 days)
-	helperCardOff = false,  -- "Get Wyft Helper" card (UI.Bird): true once "Don't show again" was clicked
+	mageTip = true,         -- (2.7.7) "Mage tip" (UI.Bird, under Wride Eats in Settings): the card that tells a Mage they can deliver with Wride Eats
+	helperCardLaterAt = nil, -- "Get Wride Helper" card (UI.Bird): time() when "Not now" was clicked (3 days)
+	helperCardOff = false,  -- "Get Wride Helper" card (UI.Bird): true once "Don't show again" was clicked
 	onlyWhenOpened = false, -- (2.9.5) "Only when I open it": no offer, tip or news card comes up by itself (UI.MayOpen, UI.Toast)
 	nextStop = true,        -- "Next stop rides" (UI.Bird): the self-appearing "Next stop" card; its own switch, not under Suggestions or Flight offers
 	askRemoved = true,      -- "Ask to keep a note when I am removed after a summon" (Warlocks only; a later step)
 	streamMark = false,     -- (2.7.2) "Streaming: login cover marker": a tiny block drawn while in the world, for the Streamer Kit's login cover (UI.StreamMark); off by default
-	streamHide = false,     -- (2.7.1) "Streaming: hide names": Wyft's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); display only, off by default
+	streamHide = false,     -- (2.7.1) "Streaming: hide names": Wride's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); display only, off by default
 	theme = "classic",      -- window theme: "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean" or "rose" (Theme.Tokens)
 	glass = 20,             -- (2.9.1) "Glass": 0..60 percent of a living skin's backdrop through the cards' fills (T.GlassPercent); none in other looks
 }
@@ -791,8 +791,8 @@ W.DEFAULTS = {
 -- 2.8.1 BALLER MODE: flat +5g tip (copper), the Gold Aviator Shades after a paid BALLER ride (2.8.2: 3 days of real
 -- time, for every character on the account: W.db.ballerShadesUntil), and asset paths.
 W.BALLER_TIP = 50000
-W.BALLER_HOUR_TIP = 25000 -- 2.9.1 WYFT HOUR: half-price BALLER tip (2g 50s)
-W.WUBER_HOUR_PRICE = 6700 -- 2.9.1 WYFT HOUR: fare cap (67s)
+W.BALLER_HOUR_TIP = 25000 -- 2.9.1 WRIDE HOUR: half-price BALLER tip (2g 50s)
+W.WUBER_HOUR_PRICE = 6700 -- 2.9.1 WRIDE HOUR: fare cap (67s)
 -- 2.9.1: BALLER tip due for a ride or customer record (2.5g when locked to WUBER HOUR unless an older rider sent 5g; 5g otherwise).
 function W.BallerTipFor(r)
 	if type(r) == "table" and type(r.raw) == "table" then r = r.raw end
@@ -987,12 +987,12 @@ W.CHAR_DEFAULTS = {
 	forYouDismissed = {},   -- 2.6.3 05a: { ["kind:place"] = "YYYYMMDD" } hidden until next server day
 	pioneerRaceHidden = false, -- 2.6.4 04a: true once the driver clicks close on the Pioneer race line
 	ownServiceNudged = false, -- 2.6.4 05e: true once the 25-click Warlock nudge was shown and closed/accepted
-	helperSummons = 0,        -- "Get Wyft Helper" card (UI.Bird): completed summons on this character as a driver
-	wuberHourAuto = false,    -- 2.9.1 WYFT HOUR: auto-join every day (Settings > Driving)
-	wuberHourJoinDay = 0,     -- 2.9.1 WYFT HOUR: realmDay joined for today
-	wuberHourSkipDay = 0,     -- 2.9.1 WYFT HOUR: realmDay skipped for today
-	wuberHourPopDay = 0,      -- 2.9.1 WYFT HOUR: realmDay standalone pop-up last shown
-	wuberHourAdvertDay = 0,   -- 2.9.1 WYFT HOUR: realmDay an advert was posted during WYFT HOUR
+	helperSummons = 0,        -- "Get Wride Helper" card (UI.Bird): completed summons on this character as a driver
+	wuberHourAuto = false,    -- 2.9.1 WRIDE HOUR: auto-join every day (Settings > Driving)
+	wuberHourJoinDay = 0,     -- 2.9.1 WRIDE HOUR: realmDay joined for today
+	wuberHourSkipDay = 0,     -- 2.9.1 WRIDE HOUR: realmDay skipped for today
+	wuberHourPopDay = 0,      -- 2.9.1 WRIDE HOUR: realmDay standalone pop-up last shown
+	wuberHourAdvertDay = 0,   -- 2.9.1 WRIDE HOUR: realmDay an advert was posted during WRIDE HOUR
 }
 
 local function fill(db, defaults)
@@ -1063,9 +1063,16 @@ local function quietPopups(db)
 	end
 	db.popupsOff = true
 end
+function W.CopySaved(v)
+	if type(v) ~= "table" then return v end
+	local out = {}
+	for k, x in pairs(v) do out[k] = W.CopySaved(x) end
+	return out
+end
 function W.InitDB()
-	if type(WyftLightDB) ~= "table" then WyftLightDB = {} end
-	local db = WyftLightDB
+	-- the first login as Wride: what Wyft Light (its old name) saved, if that addon is still on (Core/Import.lua merges it later than that)
+	if type(WrideDB) ~= "table" then WrideDB = type(WyftLightDB) == "table" and W.CopySaved(WyftLightDB) or {} end
+	local db = WrideDB
 	local had = next(db) ~= nil -- saved data from before this load
 	quietPopups(db)
 	fill(db, W.DEFAULTS)

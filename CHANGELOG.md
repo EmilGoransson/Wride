@@ -2,13 +2,13 @@
 
 Each version's part of this file becomes the text of its release on GitHub.
 
-## 1.1.3
+## 1.1.2
 
 **Changed**
-- Wyft Light is now called Wuber Light. The `WyftLight` folder, your settings and `/wyft` stay the same, so you can update as usual
-- It is still an independent fork, not made or endorsed by the authors of Wuber or Wyft
-
-## 1.1.2
+- The addon is now called Wride, and its folder is `Wride`. Coming from Wyft Light or Wuber Light: install Wride beside the old `WyftLight` folder and log in once with both on, so your settings and history are copied. Then log out and delete the `WyftLight` folder
+- `/wride` opens the window. `/wyft` and `/ride` still work
+- You still see and book everyone on Wyft and Wuber
+- It is an independent fork, not made or endorsed by the authors of Wuber or Wyft
 
 **New**
 - A new icon for the AddOns list and the minimap button, in the same style as the window

@@ -320,7 +320,7 @@ function M.files(dir, toc)
 end
 function M.load(dir, toc)
 	local W = {}
-	for _, file in ipairs(M.files(dir, toc)) do assert(loadfile(dir .. "/" .. file))("WyftLight", W) end
+	for _, file in ipairs(M.files(dir, toc)) do assert(loadfile(dir .. "/" .. file))("Wride", W) end
 	return W
 end
 -- The game's maps. M.maps[id] = { name, mapType, parent, continent, left, right (world y), top, bottom (world x) }, as in the Classic

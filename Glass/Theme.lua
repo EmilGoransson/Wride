@@ -8,7 +8,7 @@ W.Module("Glass.Theme")
 local T = {}
 W.Theme = T
 
-local MEDIA = "Interface\\AddOns\\WyftLight\\Media\\"
+local MEDIA = "Interface\\AddOns\\Wride\\Media\\"
 T.MEDIA = MEDIA
 T.SIZE = { caption = 11, sub = 12, body = 14, heading = 17, display = 24 }
 T.C = {
@@ -130,7 +130,7 @@ end
 W.OnLogin(function()
 	local f = CreateFrame("Frame", nil, UIParent)
 	f:Hide()
-	for weight in pairs(INTER) do T.Text(f, "body", "white", "LEFT", weight):SetText("Wyft") end
+	for weight in pairs(INTER) do T.Text(f, "body", "white", "LEFT", weight):SetText("Wride") end
 	T.RedrawSoon()
 	W.After(10, T.Redraw)
 end)

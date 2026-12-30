@@ -1,6 +1,8 @@
 -- A one-time copy of the player's Wuber progress: achievements, ride history, favourites, driver stats.
 -- The game only loads Wuber's saved settings while Wuber is enabled, so this runs on the first login with
 -- both addons on. It shows nothing and sends nothing; turning Wuber off is up to the player.
+-- The same goes for Wyft Light, Wride's old name: W.InitDB takes all it saved on Wride's first login; a player who
+-- started Wride without it gets the progress here.
 local _, W = ...
 
 local function tbl(t) return type(t) == "table" and t or {} end
@@ -35,9 +37,12 @@ local function import(db, old)
 end
 
 W.OnLogin(function()
-	local old, db = _G.WuberDB, W.db
-	if type(old) ~= "table" or type(db) ~= "table" then return end
-	if db.importedWuber then return end
-	import(db, old)
-	db.importedWuber = true
+	local db = W.db
+	if type(db) ~= "table" then return end
+	for flag, old in pairs({ importedWuber = _G.WuberDB or false, importedWyftLight = _G.WyftLightDB or false }) do
+		if type(old) == "table" and not db[flag] then
+			import(db, old)
+			db[flag] = true
+		end
+	end
 end)

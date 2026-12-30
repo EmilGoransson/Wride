@@ -56,9 +56,10 @@ W.ADVERT_CHANNELS = ADVERT_CHANNELS
 W.net.advertsHeard = 0  -- tagged lines heard this session
 W.net.advertsPosted = 0
 
-local DEFAULT_TAIL = ". Pay after you land. /w me or get the Wyft addon. Warlocks: it sells for you too."
+local DEFAULT_TAIL = ". Pay after you land. /w me or get the Wride addon. Warlocks: it sells for you too."
 local OLD_TAIL = ". Pay after you land. /w me or use my Wyft addon (on curse), you can also set it up and become a driver"
-local DEFAULT_TAIL_PATTERNS = { DEFAULT_TAIL:gsub("%p", "%%%0"), OLD_TAIL:gsub("%p", "%%%0") }
+local WYFT_TAIL = ". Pay after you land. /w me or get the Wyft addon. Warlocks: it sells for you too." -- before the name Wride
+local DEFAULT_TAIL_PATTERNS = { WYFT_TAIL:gsub("%p", "%%%0"), DEFAULT_TAIL:gsub("%p", "%%%0"), OLD_TAIL:gsub("%p", "%%%0") }
 
 -- The advert line for a dest and price (copper): at most 200 bytes, no links or codes.
 -- (2.9.1) wuberHour: when true, uses the "It's gone 4:20pm, it's WUBER HOUR" voice (WUBER HOUR kept in English).
@@ -70,9 +71,9 @@ function W.AdvertText(dest, price, wuberHour)
 	if wuberHour then
 		local body
 		if d ~= "" and d ~= "Unknown" then
-			body = "It's gone 4:20pm, it's WYFT HOUR! Summons to " .. d .. " " .. W.Money(price)
+			body = "It's gone 4:20pm, it's WRIDE HOUR! Summons to " .. d .. " " .. W.Money(price)
 		else
-			body = "It's gone 4:20pm, it's WYFT HOUR! Summons " .. W.Money(price)
+			body = "It's gone 4:20pm, it's WRIDE HOUR! Summons " .. W.Money(price)
 		end
 		return W.Clean(W.ADVERT_TAG .. " " .. body, NETK.ADVERT_MAX)
 	end
@@ -228,10 +229,10 @@ function W.AdvertOwnText(text)
 		return W.Clean(W.ADVERT_TAG .. " " .. t, NETK.ADVERT_MAX + #W.ADVERT_TAG + 1)
 	end
 	-- (2.9.1) WUBER HOUR default line (always English): validate W.SentenceSpam on dest only
-	local whDest, whFare = t:match("^It's gone 4:20pm, it's WYFT HOUR! Summons to (.-) ([%w ]+)$")
+	local whDest, whFare = t:match("^It's gone 4:20pm, it's WRIDE HOUR! Summons to (.-) ([%w ]+)$")
 	if not whFare then
 		whDest = nil
-		whFare = t:match("^It's gone 4:20pm, it's WYFT HOUR! Summons ([%w ]+)$")
+		whFare = t:match("^It's gone 4:20pm, it's WRIDE HOUR! Summons ([%w ]+)$")
 	end
 	if whFare then
 		if whDest and W.SentenceSpam and W.SentenceSpam(whDest) then return nil, "spam", W.SentenceSpam(whDest) end

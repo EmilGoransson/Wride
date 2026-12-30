@@ -34,7 +34,7 @@ function D.Provider()
 end
 
 function D.Price() return math.max(W.MIN_PRICE or 0, math.floor((N(DR.char().price) or W.MIN_PRICE or 0) + 0.5)) end
--- what riders are told: at most the WYFT HOUR price while that hour runs and the driver joined it
+-- what riders are told: at most the WRIDE HOUR price while that hour runs and the driver joined it
 function D.LivePrice()
 	return dr("WuberHourActive") == true and N(dr("EffectivePrice")) or D.Price()
 end
@@ -210,7 +210,7 @@ local function clock(n)
 	return ("%d:%02d"):format(math.floor(n / 60), n % 60)
 end
 
--- what the game itself says about the summon of a rider without Wyft
+-- what the game itself says about the summon of a rider without Wride
 local function summonSays(c, t)
 	local seen, since = dr("SummonSeen", c)
 	if seen == "waiting" then return W.L["has the summon window"], clock(t - (N(since) or t)), "accent" end

@@ -435,7 +435,7 @@ local function loadHelperList(keepLogin)
 	helperState = { valid = true, outdated = outdated, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0, loadedAt = now() }
 	if W.db and W.db.helperListMade ~= made then
 		W.db.helperListMade = made
-		W.Print(W.Lf("Wyft Helper connected: %d drivers to check on your realm type and faction.", #drivers))
+		W.Print(W.Lf("Wride Helper connected: %d drivers to check on your realm type and faction.", #drivers))
 	end
 end
 

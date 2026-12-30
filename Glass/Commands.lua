@@ -1,9 +1,9 @@
 -- Module: Glass.Commands
--- Purpose: /wyft and /ride, and the names of the two key bindings (Bindings.xml).
--- API: W.SlashCommand, W.MissingParts, SLASH_WYFT1, SLASH_WYFT2, SlashCmdList.WYFT, BINDING_HEADER_WUBER, BINDING_NAME_WUBER_TOGGLE
+-- Purpose: /wride and /ride, and the names of the two key bindings (Bindings.xml).
+-- API: W.SlashCommand, W.MissingParts, SLASH_WRIDE1, SLASH_WRIDE2, SLASH_WRIDE3, SlashCmdList.WRIDE, BINDING_HEADER_WUBER, BINDING_NAME_WUBER_TOGGLE
 -- From: Wuber's UI/Commands.lua
 --
--- /wyft opens or closes the window; "/wyft <place>" lists the Warlocks who go there; settings, drive [command], price, ping,
+-- /wride opens or closes the window; "/wride <place>" lists the Warlocks who go there; settings, drive [command], price, ping,
 -- minimap, status. For testing: mem, advanced, updates, findlog, debug, perf, language.
 local _, W = ...
 W.Module("Glass.Commands", { "Glass.Window", "Glass.Driver" })
@@ -15,7 +15,7 @@ local Y, R = "|cffffd200", "|r"
 local function trim(s) return ((str(s) or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
 local function engineOn() return S.call(W.Drive.Active) == true end
 
--- "/wyft drive" opens the Drive tab; with words after it, the driver engine's own commands (Drive/Commands.lua)
+-- "/wride drive" opens the Drive tab; with words after it, the driver engine's own commands (Drive/Commands.lua)
 local function drive(rest)
 	local low, provider = rest:lower(), W.Provider()
 	if rest == "" or not provider and (engineOn() or low ~= "on" and low ~= "off") then
@@ -28,7 +28,7 @@ local function drive(rest)
 	end
 	local ok, why = W.SetDriving(low == "on")
 	if not ok then
-		say(why == "class" and W.Lf("Set up driving in the Drive tab first (%s): pick the Warlock who summons for you.", Y .. "/wyft drive" .. R)
+		say(why == "class" and W.Lf("Set up driving in the Drive tab first (%s): pick the Warlock who summons for you.", Y .. "/wride drive" .. R)
 			or W.L["You can't drive right now."])
 	else
 		say(low == "on" and W.Lf("You're online as a driver at %s.", W.Money(W.Char().price)) or W.L["You're offline."])
@@ -39,16 +39,16 @@ local function price(arg)
 	local provider, c = W.Provider(), W.Char()
 	if provider then say(W.Lf("%s sets your price.", provider)) return end
 	if arg == "" then
-		say(W.Lf("Your price is %s. Change it with %s.", W.Money(c.price), Y .. "/wyft price 50s" .. R))
+		say(W.Lf("Your price is %s. Change it with %s.", W.Money(c.price), Y .. "/wride price 50s" .. R))
 		return
 	end
 	local copper = W.ParseMoney(arg)
 	if not copper then
-		say(W.Lf("That isn't a price. Try %s or %s.", Y .. "/wyft price 50s" .. R, Y .. "/wyft price 1g" .. R))
+		say(W.Lf("That isn't a price. Try %s or %s.", Y .. "/wride price 50s" .. R, Y .. "/wride price 1g" .. R))
 	elseif copper < W.MIN_PRICE then
-		say(W.Lf("The lowest fare on Wyft is %s. A driver's time is worth it.", W.Money(W.MIN_PRICE)))
+		say(W.Lf("The lowest fare on Wride is %s. A driver's time is worth it.", W.Money(W.MIN_PRICE)))
 	elseif copper > 99999999 then -- (the most the network carries)
-		say(W.Lf("The highest fare on Wyft is %s.", W.Money(99999999)))
+		say(W.Lf("The highest fare on Wride is %s.", W.Money(99999999)))
 	else
 		if engineOn() then W.Safe("price", W.Drive.SetPrice, copper) end
 		c.price = copper
@@ -61,7 +61,7 @@ end
 local function ping()
 	local sent, why = W.Ping()
 	if sent then say(W.L["Drivers have been asked to check in."])
-	elseif why == "offline" then say(S.OnNetwork() and W.L["Can't ping right now"] or W.L["Wyft can't send messages right now."])
+	elseif why == "offline" then say(S.OnNetwork() and W.L["Can't ping right now"] or W.L["Wride can't send messages right now."])
 	else say(W.Lf("Wait %s s before asking again.", tostring(why))) end
 end
 
@@ -81,11 +81,11 @@ local function mem()
 	local kb
 	if type(UpdateAddOnMemoryUsage) == "function" and type(GetAddOnMemoryUsage) == "function" then
 		pcall(UpdateAddOnMemoryUsage)
-		kb = num(S.call(GetAddOnMemoryUsage, "WyftLight"))
+		kb = num(S.call(GetAddOnMemoryUsage, "Wride"))
 	end
 	if not kb then say(W.L["Memory usage isn't available right now."])
-	elseif kb >= 1024 then say(W.Lf("Wyft memory: %.2f MB (%d KB).", kb / 1024, math.floor(kb + 0.5)))
-	else say(W.Lf("Wyft memory: %.0f KB.", kb)) end
+	elseif kb >= 1024 then say(W.Lf("Wride memory: %.2f MB (%d KB).", kb / 1024, math.floor(kb + 0.5)))
+	else say(W.Lf("Wride memory: %.0f KB.", kb)) end
 end
 
 local COMMANDS = {
@@ -157,18 +157,19 @@ W.OnLogin(function()
 	local missing = W.MissingParts()
 	if #missing == 0 then return end
 	W.Debug("update", "not loaded: " .. table.concat(missing, ", "))
-	W.After(3, function() UI.Toast(W.L["Restart the game to finish updating Wyft."], "warn") end)
+	W.After(3, function() UI.Toast(W.L["Restart the game to finish updating Wride."], "warn") end)
 end)
 
 -- with the game's Gamepad UI on no slash command is registered (the chat box would close itself inside the addon's code)
 if not W.GamepadUI() then
-	SLASH_WYFT1 = "/wyft"
-	SLASH_WYFT2 = "/ride"
+	SLASH_WRIDE1 = "/wride"
+	SLASH_WRIDE2 = "/ride"
+	SLASH_WRIDE3 = "/wyft" -- the old name
 end
-BINDING_HEADER_WUBER = "Wuber Light"
+BINDING_HEADER_WUBER = "Wride"
 W.LWords(function() -- (the game reads these two globals: set again when the language changes)
-	BINDING_NAME_WUBER_TOGGLE = W.L["Open or close Wyft"]
+	BINDING_NAME_WUBER_TOGGLE = W.L["Open or close Wride"]
 	_G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = W.L["Key for the big button"]
 end)
 -- (also with the Gamepad UI: the key binding calls it)
-if type(SlashCmdList) == "table" then SlashCmdList["WYFT"] = function(msg) W.Safe("/wyft", run, msg) end end
+if type(SlashCmdList) == "table" then SlashCmdList["WRIDE"] = function(msg) W.Safe("/wride", run, msg) end end

@@ -1,6 +1,6 @@
 -- Runs the window in a small mock client (tools/mock.lua): the Ride list, a ride from request to rating, the Drive tab with a crew and a
 -- queue, the Map tab, Settings, and what combat allows. usage: lua5.1 tools/test_glass.lua [addonDir] [tocName]
-local dir, toc = arg[1] or ".", arg[2] or "WyftLight.toc"
+local dir, toc = arg[1] or ".", arg[2] or "Wride.toc"
 local failed = 0
 local function ok(name, good, got)
 	if not good then failed = failed + 1 end
@@ -11,13 +11,13 @@ local function eq(name, got, want) ok(name, got == want, tostring(got) .. ", wan
 local M, W, UI, ui
 -- a fresh client; class: the player's; locale: the client's language
 local function start(class, locale, saved)
-	for _, k in ipairs({ "WuberFrame", "WuberDriveButton", "WyftLightDB", "WuberDB" }) do rawset(_G, k, nil) end
+	for _, k in ipairs({ "WuberFrame", "WuberDriveButton", "WrideDB", "WuberDB" }) do rawset(_G, k, nil) end
 	M = dofile(dir .. "/tools/mock.lua")
 	M.me.class = class
 	if locale then GetLocale = function() return locale end end
-	WyftLightDB = saved
+	WrideDB = saved
 	W = M.load(dir, toc)
-	M.fire("ADDON_LOADED", "WyftLight") M.fire("PLAYER_LOGIN") M.fire("PLAYER_ENTERING_WORLD", true, false)
+	M.fire("ADDON_LOADED", "Wride") M.fire("PLAYER_LOGIN") M.fire("PLAYER_ENTERING_WORLD", true, false)
 	M.run(5)
 	UI, ui = W.UI, W.Mod("Glass.State").ui
 end
@@ -117,10 +117,10 @@ driver("Dear", 90000, "Ratchet") driver("Cheap", 5000, "Ratchet") driver("Gratis
 driver("Risky", 30000, "Gadgetzan")
 local danger = UI.DangerOf
 UI.DangerOf = function(d) if d and d.name == "Risky" then return 2, 120 end return danger(d) end
-eq("slash: /wyft opens the window", (SlashCmdList.WYFT("") or UI.IsShown()), true)
-SlashCmdList.WYFT("")
+eq("slash: /wride opens the window", (SlashCmdList.WRIDE("") or UI.IsShown()), true)
+SlashCmdList.WRIDE("")
 eq("slash: and closes it", UI.IsShown(), false)
-ok("keys: the names of both bindings are set", BINDING_NAME_WUBER_TOGGLE and _G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] and BINDING_HEADER_WUBER == "Wuber Light")
+ok("keys: the names of both bindings are set", BINDING_NAME_WUBER_TOGGLE and _G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] and BINDING_HEADER_WUBER == "Wride")
 UI.Toggle(true) redraw()
 eq("list: cheapest free Warlock first, busy last", names(), "Gratis, Cheap, Risky, Dear, Busy")
 local r = rows()
@@ -131,7 +131,7 @@ ok("list: the Danger badge shows on that row only", r[3].danger:IsVisible() and 
 ok("list: ... under the name", r[3].danger:GetTop() <= r[3].name:GetBottom())
 ok("list: a rider sees no Drive tab", not button("Drive"))
 clean("list")
-SlashCmdList.WYFT("ratchet") M.run(1)
+SlashCmdList.WRIDE("ratchet") M.run(1)
 eq("search: the place first, then who goes there", names(), W.PlaceLabel("Ratchet") .. ", Cheap, Dear")
 UI.SetSearch("grat") M.run(1)
 eq("search: by name", names(), "Gratis")
@@ -350,15 +350,15 @@ end
 
 for _, state in ipairs({ "summoning", "timeout" }) do -- a search shows its list, whatever ride stands in the way
 	UI.Toggle(false) ride(state, { id = "p" .. state })
-	SlashCmdList.WYFT("ratchet") M.run(1)
-	ok("look (" .. state .. "): /wyft <place> shows who goes there", #rows() > 0 and names():find("Cheap", 1, true), names())
+	SlashCmdList.WRIDE("ratchet") M.run(1)
+	ok("look (" .. state .. "): /wride <place> shows who goes there", #rows() > 0 and names():find("Cheap", 1, true), names())
 	UI.SelectTab("Ride") M.run(1)
 	ok("look (" .. state .. "): ... a click on Ride goes back to the ride", #rows() == 0)
-	SlashCmdList.WYFT("ratchet") M.run(1) UI.Toggle(false) UI.Toggle(true) M.run(1)
+	SlashCmdList.WRIDE("ratchet") M.run(1) UI.Toggle(false) UI.Toggle(true) M.run(1)
 	ok("look (" .. state .. "): ... and so does opening the window again", #rows() == 0)
 	W.ride = nil UI.SetSearch("") redraw("RIDE")
 end
-ride("summoning", { id = "p3" }) SlashCmdList.WYFT("ratchet") M.run(1)
+ride("summoning", { id = "p3" }) SlashCmdList.WRIDE("ratchet") M.run(1)
 ride("arrived", { id = "p3" }) M.run(1)
 ok("look: the ride's next step ends it", #rows() == 0 and button("Pay 50s"))
 W.ride = nil UI.SetSearch("") redraw("RIDE") clean("look")
@@ -400,10 +400,10 @@ eq("settings: window size", W.db.scale, 0.9)
 eq("settings: ... is used", WuberFrame:GetScale(), 0.9)
 for _, share in ipairs({ 0, 40, 50, 60 }) do
 	local db2 = { glass = share }
-	local old, saved2 = W.db, WyftLightDB
-	WyftLightDB = db2 W.InitDB()
+	local old, saved2 = W.db, WrideDB
+	WrideDB = db2 W.InitDB()
 	eq("settings: glass " .. (100 - share) .. "% is kept after a reload", W.db.glass, share)
-	W.db, WyftLightDB = old, saved2
+	W.db, WrideDB = old, saved2
 end
 clean("settings")
 WuberFrame.scripts.OnDragStart(WuberFrame) WuberFrame.scripts.OnDragStop(WuberFrame)
@@ -518,13 +518,13 @@ clean("crew offer")
 -- Saved data, and the other languages
 ---------------------------------------------------------------------------
 
-local saved = WyftLightDB
+local saved = WrideDB
 saved.trips = saved.trips or {}
 saved.theme, saved.fx, saved.eatsOff = "frost", "light", true
 saved.trips[#saved.trips + 1] = { dest = "Ratchet", price = 5000, at = 1 }
 local trips = #saved.trips
 start("WARLOCK", nil, saved)
-ok("saved: trips and old choices stay as they were", #WyftLightDB.trips == trips and WyftLightDB.theme == "frost" and WyftLightDB.fx == "light" and WyftLightDB.eatsOff == true)
+ok("saved: trips and old choices stay as they were", #WrideDB.trips == trips and WrideDB.theme == "frost" and WrideDB.fx == "light" and WrideDB.eatsOff == true)
 for _, l in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
 	start("WARLOCK", l)
 	driver("Cheap", 5000, "Ratchet") driver("Gratis", 0, "Booty Bay")

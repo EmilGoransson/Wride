@@ -448,7 +448,7 @@ function Mod.HookRequest(button)
 	button:HookScript("OnHide", function(self) if ui.hotRequest == self then ui.hotRequest = nil UI.SyncSecure() end end)
 end
 
--- the /wyft status line
+-- the /wride status line
 function UI.RequestButtonLine()
 	local b = secure.request
 	local line = not b and W.L["Request button: not set up yet."] or W.L["Request button: ready."]

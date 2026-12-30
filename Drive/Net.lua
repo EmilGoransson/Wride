@@ -56,14 +56,14 @@ local STAGE_RANK = { invited = 1, summoning = 2, portal = 3, arrived = 4, paid =
 local HOLD = 60         -- seconds a declined rider's "WTB summon to" whisper is not a request
 local CANCEL_HOLD = 30  -- seconds a rider who cancelled is not taken by whisper at all
 local PRICE_KEPT = 150  -- seconds a price riders were shown is still honoured
-local RIDE_KEPT = 600   -- seconds a Wyft ride still belongs to a rider put back in the queue
+local RIDE_KEPT = 600   -- seconds a Wride ride still belongs to a rider put back in the queue
 local CANCEL_TOLD = 300 -- seconds after a cancel in my group in which a cast of mine on that player says so once more
 local QUEUE_AGAIN = 60  -- seconds after which a rider still in the queue is sent the same place again
 
 local NET = {
 	rides = {},      -- [customer key] = { id, buyer, stage (rank sent), price (kept) or nil, at, pos, posAt, label }
-	held = {},       -- [key] = when a Wyft request was declined
-	cancelled = {},  -- [key] = when the rider cancelled on Wyft
+	held = {},       -- [key] = when a Wride request was declined
+	cancelled = {},  -- [key] = when the rider cancelled on Wride
 	calledOff = {},  -- [key] = { at, text }: cancelled while in my group, gone once they ride again
 	rated = {},      -- [rideId] = true
 	shown = {},      -- [price] = when riders were last shown it
@@ -400,7 +400,7 @@ local function netBeacon()
 	out.guildHouse = call("Opt", "guildHouse") == true or nil -- 2.8.2: D field 31, "Guild rides on the house"
 	out.ahead = (takeNext and state == "open" and ahead >= 1 and ahead <= (DR.MAX_AHEAD or 2)) and ahead or nil -- 2.7.2: D field 28, riders ahead (1 or 2)
 	out.glow = (type(DR.GlowWire) == "function" and DR.GlowWire()) or nil -- 2.9.0: D field 30, GLOW UP (nil: not sent; Drive.Glow missing after a /reload: nil)
-	out.wuberHour = call("WuberHourActive") == true or nil -- 2.9.1: D field 33, WYFT HOUR active
+	out.wuberHour = call("WuberHourActive") == true or nil -- 2.9.1: D field 33, WRIDE HOUR active
 	return out
 end
 -- (building it only reads the driver's settings, through a dozen questions: they are looked up once for it, DR.CharOnce)
@@ -814,7 +814,7 @@ local function onRequest(ride)
 	-- (2.7.0) a gifted ride that has landed is as finished as a paid one
 	local finished = old and (old.state == "paid" or old.state == "done" or (old.state == "arrived" and old.gifted and not old.walked))
 	if old and not oldRide and finished then
-		call("Remove", old, "rebook") -- a finished whisper or manual ride: the new Wyft ride starts fresh
+		call("Remove", old, "rebook") -- a finished whisper or manual ride: the new Wride ride starts fresh
 	elseif oldRide and oldRide ~= id then
 		local rank = call("Rank", old.state) or 0
 		local under = not finished and rank >= (call("Rank", "summoning") or 5) and rank <= (call("Rank", "arrived") or 7)
@@ -949,7 +949,7 @@ local function onCancel(rideId, buyer, late)
 			c.calledOff = true
 			if W.InGroup() then call("SendState", c) end
 		end
-		W.Print(W.Lf("%s cancelled on Wyft, but the summon has begun.", W.ShowName(c.name, "rider", "as")))
+		W.Print(W.Lf("%s cancelled on Wride, but the summon has begun.", W.ShowName(c.name, "rider", "as")))
 		return
 	end
 	NET.rides[key] = nil
@@ -958,7 +958,7 @@ local function onCancel(rideId, buyer, late)
 		call("Do", "DROP", c.name) -- first: the book frees a raincheck tied to this ride while it still has its id
 		c.wuberRide, c.wuberBuyer, c.wuberPrice = nil, nil, nil
 	end
-	local text = W.Lf("%s cancelled their Wyft ride.", W.ShowName(W.CleanName(buyer) or "?", "rider", "as"))
+	local text = W.Lf("%s cancelled their Wride ride.", W.ShowName(W.CleanName(buyer) or "?", "rider", "as"))
 	W.Print(text)
 	DR.CancelAlert(key, text)
 end
@@ -988,7 +988,7 @@ local function guarded(where, fn)
 end
 
 local ENGINE = {
-	name = "Wyft",
+	name = "Wride",
 	builtin = true,
 	beacon = guarded("drive beacon", providerBeacon),
 	onRequest = guarded("drive request", onRequest),
@@ -1129,6 +1129,6 @@ W.Listen("PROVIDER", function(p)
 		NET.toldProvider = true
 		local name = (type(p) == "table" and str(p.name)) or nil
 		if not name or name:lower():find("ritual%s*rides") then name = W.L["Another addon"] end
-		W.Fire("DRIVE_ALERT", W.Lf("%s drives for you now: Wyft's own driving is off.", name), "info")
+		W.Fire("DRIVE_ALERT", W.Lf("%s drives for you now: Wride's own driving is off.", name), "info")
 	end
 end)

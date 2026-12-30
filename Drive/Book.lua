@@ -103,7 +103,7 @@ local turn, turnN = {}, 0 -- [crew key] = turnN at the sync's last whisper to it
 local goneAt = {}  -- [crew key] = GetTime() the game said it is not online (not whispered until heard again)
 local ask = {}     -- [crew key] = { since, at, got = { [seq] = true } }: my open BKQ to that window
 local newMark = {} -- [crew key] = true: marked "My own account" just now (a BKH goes on the next tick)
-local appHeard, appHeardN = {}, 0 -- [key] = true: a Wyft addon message came from them (this session)
+local appHeard, appHeardN = {}, 0 -- [key] = true: a Wride addon message came from them (this session)
 
 local function stamp() return (type(time) == "function" and time()) or 0 end
 local function now() return (type(GetTime) == "function" and GetTime()) or 0 end

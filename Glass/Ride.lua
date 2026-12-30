@@ -61,7 +61,7 @@ local function search(text, final)
 	if new.text ~= old.text or new.place ~= old.place or new.key ~= old.key then ui.searched = true end
 	UI.Refresh()
 end
--- /wyft <place>
+-- /wride <place>
 function UI.SetSearch(text)
 	search(text, true)
 	return ui.filter
@@ -334,7 +334,7 @@ local REASON = W.LWords(function() return {
 	hold = W.L["Try again a little later."], invite = W.L["Their group invite wasn't accepted. Ask again, then accept the invite."],
 } end)
 
--- what the summon itself is doing, as the driver's Wyft tells it (Net.Portal)
+-- what the summon itself is doing, as the driver's Wride tells it (Net.Portal)
 local function ritualText(rv)
 	local g = rv.raw.ritual
 	if type(g) ~= "table" then return nil end
