@@ -1,7 +1,7 @@
 -- Module: Glass.Ride
 -- Purpose: the Ride tab. A search box and one row for each Warlock (name, place, price, Request), the cheapest free one on top;
 --   while a ride or a booking is on, that ride instead: the driver, the step, the price and one main button.
--- API: UI.SetSearch; from this module: Match (tools/test_glass.lua)
+-- API: UI.SetSearch; from this module: Match (tools/test_glass.lua); NewRow, DrawRow, Tip (Glass.Map: a Warlock looks the same there)
 -- From: Wuber's UI/Rider (Cards: the search; Ride, Done: the words of each step)
 local _, W = ...
 local Mod = W.Module("Glass.Ride", { "Glass.Window", "Glass.Secure", "Glass.Pay", "Glass.Notice" })
@@ -71,10 +71,9 @@ end
 local ROW, GAP, SEARCH = 56, 6, 42
 local VIEW = math.floor((BODY - SEARCH - 8) / (ROW + GAP)) * (ROW + GAP)
 
-local function rowTip(row)
-	local d = row.driver
-	if not d then return end
-	local lines = {}
+-- what there is to know of a driver, as a tip on owner; lines: said first
+function Mod.Tip(owner, d, lines)
+	lines = lines or {}
 	if d.service ~= "" then lines[#lines + 1] = { d.service, "white" } end
 	local level, secs = UI.DangerOf(d)
 	local head, body = UI.DangerLine(level, secs, d.short)
@@ -82,8 +81,9 @@ local function rowTip(row)
 	if d.state == "busy" and d.onCall then lines[#lines + 1] = W.L["Busy · crew on call: a short extra wait"]
 	elseif d.state == "busy" and (d.queue or 0) > 0 then lines[#lines + 1] = W.Lf("Busy · %s waiting", d.queue) end
 	if d.heard and now() - d.heard > 130 then lines[#lines + 1] = W.Lf("heard %s", W.Ago(now() - d.heard)) end
-	T.TipShow(row, d.who, lines, "ANCHOR_RIGHT")
+	T.TipShow(owner, d.who, lines, "ANCHOR_RIGHT")
 end
+local function rowTip(row) if row.driver then Mod.Tip(row, row.driver) end end
 
 local function newRow(body)
 	local r = G.Box(body, INNER, ROW)
@@ -142,6 +142,7 @@ local function drawDriver(r, d)
 	Sec.DrawRequest(r.request, d)
 	r.request:SetActive(Sec.requestBlock(d.key) == nil)
 end
+Mod.NewRow, Mod.DrawRow = newRow, drawDriver
 
 -- the searched place itself, when more than one driver goes there: the cheapest is asked, then the next one
 local function drawPlace(r, place, plan)

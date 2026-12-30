@@ -19,11 +19,13 @@ It uses the same network, so Wyft and Wuber players can see and book each other.
 ## The window
 
 - **Ride**: a search box and one row for each Warlock, the cheapest free one first. Your ride takes the list's place while it is on.
+- **Map**: both continents with a pin for every Warlock. Click a zone to open it, right-click to go back, click a pin for its Warlock and Request.
+  Nothing is added to the game's own map or the minimap.
 - **Drive** (Warlocks and their crews): open or close, your place and price, the advert, your crew, the riders and the big summon button.
 - **Settings**: window size, glass, sounds, minimap button, price limit, automatic whispers.
 - `/wyft` opens it, `/wyft <place>` searches. Both keys are in the game's Key Bindings under Wyft.
 
-Gone with the old window: maps, flight comparison, tips, weekly recap, Wrapped, trips and earnings pages, badges, nameplate effects, themes, Wyft Eats and Stowaways.
+Gone with the old window: pins on the game's own maps, flight comparison, tips, weekly recap, Wrapped, trips and earnings pages, badges, nameplate effects, themes, Wyft Eats and Stowaways.
 What they saved is kept in your saved data.
 
 ## What stays the same

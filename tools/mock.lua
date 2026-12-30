@@ -1,5 +1,6 @@
 -- A small WoW client for tests: frames with real rectangles, scripts, a clock, and combat lockdown for protected frames.
 -- local M = dofile("tools/mock.lua"); M.load(dir, toc) -> W; M.login(); M.run(seconds); M.fire(event, ...); M.combat(true | false)
+C_Map, CreateVector2D = nil, nil -- (M.map gives them)
 local M = { frames = {}, errors = {}, blocked = {}, now = 1000, texts = {}, unknown = {} }
 
 -- every error a pcall in the addon catches is kept (the addon itself hides most of them)
@@ -21,7 +22,7 @@ local GUARDED = { Show = 1, Hide = 1, SetShown = 1, SetPoint = 1, ClearAllPoints
 local NOOP = {}
 for name in ([[SetClampedToScreen SetMovable EnableMouse RegisterForDrag RegisterForClicks SetToplevel SetAutoFocus SetMaxLetters SetNumeric EnableMouseWheel
 	HighlightText SetTextInsets SetMultiLine SetCountInvisibleLetters EnableKeyboard SetPropagateKeyboardInput SetJustifyV SetMaxLines SetNonSpaceWrap SetSpacing
-	SetShadowOffset SetShadowColor SetTexCoord SetDrawLayer SetBlendMode SetHitRectInsets RegisterUnitEvent UnregisterAllEvents SetClipsChildren SetUserPlaced
+	SetShadowOffset SetShadowColor SetDrawLayer SetBlendMode SetHitRectInsets RegisterUnitEvent UnregisterAllEvents SetClipsChildren SetUserPlaced
 	SetDontSavePosition Raise Lower SetIgnoreParentScale SetSnapToPixelGrid SetTexelSnappingBias SetDesaturated LockHighlight UnlockHighlight SetHyperlinksEnabled
 	SetPassThroughButtons SetMouseClickEnabled SetMouseMotionEnabled SetFlattensRenderLayers SetIgnoreParentAlpha]]):gmatch("%S+") do NOOP[name] = function() end end
 
@@ -184,6 +185,7 @@ function Methods.CreateFontString(f, name, layer) local t = new("font", name, f)
 function Methods.CreateAnimationGroup() M.animated = true error("animation") end
 function Methods.SetTexture(f, t) f.file = t return true end
 function Methods.GetTexture(f) return f.file end
+function Methods.SetTexCoord(f, ...) f.coord = { ... } end
 function Methods.SetColorTexture(f, ...) f.file, f.color = "color", { ... } end
 function Methods.SetVertexColor(f, ...) f.color = { ... } end
 function Methods.SetText(f, t) assert(t == nil or type(t) == "string" or type(t) == "number", "SetText " .. type(t)) f.text = t and tostring(t) or "" if f.kind == "EditBox" then runScript(f, "OnTextChanged", false) end end
@@ -221,6 +223,8 @@ WorldFrame = new("Frame", "WorldFrame", UIParent)
 Minimap = new("Frame", "Minimap", UIParent)
 Minimap:SetSize(140, 140)
 Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -20)
+WorldMapFrame = new("Frame", "WorldMapFrame", UIParent)
+WorldMapFrame.shown = false
 TradeFrame = new("Frame", "TradeFrame", UIParent)
 TradeFrame:SetSize(384, 512)
 TradeFrame:SetPoint("LEFT", UIParent, "LEFT", 20, 0)
@@ -283,7 +287,7 @@ function IsShiftKeyDown() return M.shift == true end
 function GetMoney() return 1000000 end
 function GetZoneText() return "Orgrimmar" end
 GetRealZoneText, GetSubZoneText, GetMinimapZoneText = GetZoneText, function() return "" end, GetZoneText
-function GetCursorPosition() return 400, 300 end
+function GetCursorPosition() if M.cursor then return M.cursor[1], M.cursor[2] end return 400, 300 end
 function GetPhysicalScreenSize() return 1920, 1080 end
 function GetScreenWidth() return 1366 end
 function GetScreenHeight() return 768 end
@@ -318,6 +322,59 @@ function M.load(dir, toc)
 	local W = {}
 	for _, file in ipairs(M.files(dir, toc)) do assert(loadfile(dir .. "/" .. file))("Wyft", W) end
 	return W
+end
+-- The game's maps. M.maps[id] = { name, mapType, parent, continent, left, right (world y), top, bottom (world x) }, as in the Classic
+-- client tables. opts: getxy (a position answers GetXY only, no x and y fields), noart, noworld (no world positions), nokids, noat
+M.maps = {
+	[947] = { "Azeroth", 1, 946 }, [1414] = { "Kalimdor", 2, 947, 1, 17066.6, -19733.2, 12799.9, -11733.3 },
+	[1415] = { "Eastern Kingdoms", 2, 947, 0, 18171.97, -22569.2, 11176.3, -15973.3 },
+	[1454] = { "Orgrimmar", 3, 1414, 1, -3680.6, -5083.2, 2273.9, 1338.5 }, [1411] = { "Durotar", 3, 1414, 1, -1962.5, -7250, 1808.3, -1716.7 },
+	[1413] = { "The Barrens", 3, 1414, 1, 2622.9, -7510.4, 1612.5, -5143.8 }, [1446] = { "Tanaris", 3, 1414, 1, -218.75, -7118.75, -5875, -10475 },
+	[1434] = { "Stranglethorn Vale", 3, 1415, 0, 2220.8, -4160.4, 1168.75, -3085.4 },
+	[9001] = { "A cave", 5, 1446, 1, -3000, -3300, -8000, -8200 },
+}
+function M.map(opts)
+	opts = opts or {}
+	local maps = M.maps
+	M.asked = 0
+	local function vec(x, y)
+		if opts.getxy then return { GetXY = function() return x, y end } end
+		return { x = x, y = y, GetXY = function(v) return v.x, v.y end }
+	end
+	local function info(id) local m = maps[id] return m and { mapID = id, name = m[1], mapType = m[2], parentMapID = m[3] } or nil end
+	CreateVector2D = vec
+	C_Map = {
+		GetMapInfo = info,
+		GetMapChildrenInfo = not opts.nokids and function(id)
+			local out = {}
+			for k, m in pairs(maps) do if m[3] == id then out[#out + 1] = info(k) end end
+			return out
+		end or nil,
+		GetWorldPosFromMapPos = not opts.noworld and function(id, v)
+			local m = maps[id]
+			local x, y = v:GetXY()
+			if m and m[4] then return m[4], vec(m[7] + (m[8] - m[7]) * y, m[5] + (m[6] - m[5]) * x) end
+		end or nil,
+		-- the smallest map there, as the game names a city before the zone around it
+		GetMapInfoAtPosition = not opts.noat and function(id, u, v)
+			local m, best, size = maps[id], nil, nil
+			local wx, wy = m[7] + (m[8] - m[7]) * v, m[5] + (m[6] - m[5]) * u
+			for k, o in pairs(maps) do
+				if o[4] == m[4] and wy < o[5] and wy > o[6] and wx < o[7] and wx > o[8] then
+					local a = (o[5] - o[6]) * (o[7] - o[8])
+					if not size or a < size then best, size = k, a end
+				end
+			end
+			return info(best)
+		end or nil,
+		GetMapArtLayers = function(id)
+			M.asked = M.asked + 1
+			return not opts.noart and maps[id] and { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } or nil
+		end,
+		GetMapArtLayerTextures = function(id) local t = {} for i = 1, 12 do t[i] = id * 100 + i end return t end,
+		GetBestMapForUnit = function() return M.here and M.here[1] end,
+		GetPlayerMapPosition = function(id) if M.here and M.here[1] == id and M.here[2] then return vec(M.here[2], M.here[3]) end end,
+	}
 end
 function M.fire(event, ...)
 	for i = 1, #M.frames do
@@ -365,11 +422,15 @@ end
 function M.click(target, button)
 	local l, b, w, h = rect(target)
 	assert(l and visible(target), "not on screen: " .. tostring(target.name or (target.label and target.label.text)))
+	return M.clickAt(l + w / 2, b + h / 2, button)
+end
+function M.clickAt(x, y, button)
 	button = button or "LeftButton"
+	M.cursor = { x, y }
 	-- the pointer comes first (a secure button may be laid under it then), the click half a second later
 	local f
 	for _ = 1, 3 do
-		local at = M.top(l + w / 2, b + h / 2)
+		local at = M.top(x, y)
 		if at == f then break end
 		if M.mouse and M.mouse ~= at then runScript(M.mouse, "OnLeave") end
 		f = at
@@ -377,7 +438,7 @@ function M.click(target, button)
 		runScript(f, "OnEnter")
 	end
 	M.run(1)
-	f = M.top(l + w / 2, b + h / 2)
+	f = M.top(x, y)
 	runScript(f, "PreClick", button, false)
 	f.did = f.attrs.type == "macro" and f.attrs.macrotext or nil
 	runScript(f, "OnClick", button, false)

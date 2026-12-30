@@ -13,10 +13,12 @@ local call, inCombat, N = S.call, S.inCombat, W.Num
 local WIDTH, HEIGHT, PAD, TOP = 380, 500, 16, 56
 Mod.INNER, Mod.BODY = WIDTH - PAD * 2, HEIGHT - TOP - PAD
 
-local ORDER = { "Ride", "Drive", "Settings" }
+local ORDER = { "Ride", "Map", "Drive", "Settings" }
+local WIDE = { Ride = 66, Map = 62, Drive = 74, Settings = 94 } -- (with the gaps and the close button: the whole width)
 local pages = {} -- tab -> { build(body) -> page { Draw() -> countdown?, Wheel? }, shown() }
 
 function Mod.Page(tab, build, shown) pages[tab] = { build = build, shown = shown } end
+function Mod.PageOf(tab) return pages[tab].page end -- (tools/test_glass.lua)
 
 local function tabShown(tab)
 	local p = pages[tab]
@@ -172,9 +174,9 @@ local function build()
 	G.Script(win, "OnDragStop", function() drag(false) end)
 
 	win.tabs = {}
-	local words = { Ride = W.L["Ride"], Drive = W.L["Drive"], Settings = W.L["Settings"] }
+	local words = { Ride = W.L["Ride"], Map = W.L["Map"], Drive = W.L["Drive"], Settings = W.L["Settings"] }
 	for _, tab in ipairs(ORDER) do
-		local b = G.Button(win, tab == "Settings" and 104 or 84, 28, "plain", words[tab], function() UI.SelectTab(tab) end)
+		local b = G.Button(win, WIDE[tab], 28, "plain", words[tab], function() UI.SelectTab(tab) end)
 		win.tabs[tab] = b
 	end
 	win.close = G.Button(win, 28, 28, "plain", "\195\151", function() UI.Toggle(false) end)

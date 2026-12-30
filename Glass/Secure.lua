@@ -170,6 +170,7 @@ local function send(button, armed, whispered)
 		return false
 	end
 	ui.peek = nil
+	if ui.tab == "Map" then ui.tab = "Ride" end -- (the ride is there: its steps, and Cancel)
 	if not whispered and inCombat() then UI.Toast(W.L["Request sent. No whisper in combat."], "info") end
 	UI.Refresh()
 	return true

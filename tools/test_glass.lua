@@ -1,5 +1,5 @@
 -- Runs the window in a small mock client (tools/mock.lua): the Ride list, a ride from request to rating, the Drive tab with a crew and a
--- queue, Settings, and what combat allows. usage: lua5.1 tools/test_glass.lua [addonDir] [tocName]
+-- queue, the Map tab, Settings, and what combat allows. usage: lua5.1 tools/test_glass.lua [addonDir] [tocName]
 local dir, toc = arg[1] or ".", arg[2] or "Wyft.toc"
 local failed = 0
 local function ok(name, good, got)
@@ -317,8 +317,240 @@ for _, l in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zh
 	start("WARLOCK", l)
 	driver("Cheap", 5000, "Ratchet") driver("Gratis", 0, "Booty Bay")
 	UI.Toggle(true) redraw() UI.ShowDrive("crew") M.run(1) UI.ShowDrive("console") M.run(1) UI.Show("settings") M.run(1)
+	M.map() UI.SelectTab("Map") M.run(2)
+	local tabs, bad = WuberFrame.tabs, nil
+	for tab, b in pairs(tabs) do if not b:IsVisible() or b.label:GetStringWidth() > b:GetWidth() - 12 then bad = tab .. " " .. b.label.text end end
+	ok(l .. ": all four tabs show, each with its word whole", not bad, bad)
+	ok(l .. ": ... clear of the close button", tabs.Settings:GetRight() <= WuberFrame.close:GetLeft())
 	clean(l)
 end
+
+---------------------------------------------------------------------------
+-- The Map tab
+---------------------------------------------------------------------------
+
+local function mapPage() return W.Mod("Glass.Window").PageOf("Map").frame end
+local function pins() local t = {} for _, p in ipairs(mapPage().pins) do if M.visible(p) then t[#t + 1] = p end end return t end
+local function pinOf(name) for _, p in ipairs(pins()) do for _, d in ipairs(p.list) do if d.name == name then return p end end end end
+-- a frame's middle, or a point of the panel, on the screen
+local function middle(f) local l, b, w, h = M.rect(f) return l + w / 2, b + h / 2 end
+local function onScreen(x, y) local l, b, _, h = M.rect(mapPage().map) local s = mapPage().map:GetEffectiveScale() return l + x * s, b + h - y * s end
+-- where a world position belongs in a pane, worked out from the map's own bounds
+local function expect(id, wx, wy)
+	for _, p in ipairs(mapPage().panes) do
+		if p.mapID == id then
+			local m = M.maps[id]
+			local u, v = (m[5] - wy) / (m[5] - m[6]), (m[7] - wx) / (m[7] - m[8])
+			return onScreen(p.x + (u - p.u0) / (p.u1 - p.u0) * p.w, p.y + (v - p.v0) / (p.v1 - p.v0) * p.h)
+		end
+	end
+end
+local function world(id, x, y) local m = M.maps[id] return m[7] + (m[8] - m[7]) * y, m[5] + (m[6] - m[5]) * x end
+local function near(name, f, x, y)
+	if not (f and x and f:IsVisible()) then ok(name, false, "not there") return end
+	local fx, fy = middle(f)
+	ok(name, math.abs(fx - x) < 0.6 and math.abs(fy - y) < 0.6, ("%.1f %.1f, want %.1f %.1f"):format(fx, fy, x, y))
+end
+local function tiles() local n = 0 for _, t in ipairs(mapPage().tiles) do if t:IsVisible() then n = n + 1 end end return n end
+local function openMap(opts)
+	M.map(opts)
+	M.here = { 1411, 0.5, 0.5 }
+	GetZoneText, GetRealZoneText = function() return "Durotar" end, function() return "Durotar" end
+	driver("Orgy", 9000, "Orgrimmar", { mapID = 1454, x = 0.5, y = 0.6 })
+	driver("Tana", 5000, "Tanaris", { mapID = 1446, x = 0.51, y = 0.29 })
+	driver("Tanb", 2000, "Gadgetzan", { mapID = 1446, x = 0.515, y = 0.285 })
+	driver("Tanc", 100, "Gadgetzan", { mapID = 1446, x = 0.512, y = 0.288, state = "busy" })
+	driver("Boot", 7000, "Booty Bay", { mapID = 1434, x = 0.27, y = 0.77, state = "paused" })
+	driver("Nopos", 8000, "Ratchet")
+	driver("Nowhere", 50, "Unknown")
+	UI.Toggle(true) UI.SelectTab("Map") M.run(1.5)
+end
+
+for _, shape in ipairs({ "fields", "getxy" }) do
+	start("MAGE")
+	openMap({ getxy = shape == "getxy", nokids = shape == "getxy" })
+	local f = mapPage()
+	eq("map (" .. shape .. "): it opens on both continents", #f.panes .. " " .. f.panes[1].mapID .. " " .. f.panes[2].mapID, "2 1414 1415")
+	ok("map: ... side by side, inside the panel", f.panes[1].x >= 0 and math.abs(f.panes[1].x + f.panes[1].w - f.panes[2].x) < 0.01 and f.panes[2].x + f.panes[2].w <= 348)
+	ok("map: ... at one scale", math.abs(f.panes[1].h / f.panes[1].w * (f.panes[1].u1 - f.panes[1].u0) * 36799.8 / ((f.panes[1].v1 - f.panes[1].v0) * 24533.2) - 1) < 0.001)
+	ok("map: the game's art is laid", tiles() > 8)
+	local inside = true
+	for _, t in ipairs(f.tiles) do if t:IsVisible() then
+		if t:GetLeft() < f.map:GetLeft() or t:GetRight() > f.map:GetRight() or t:GetTop() > f.map:GetTop() or t:GetBottom() < f.map:GetBottom() then inside = false end
+		for _, c in ipairs(t.coord) do if c < 0 or c > 1 then inside = false end end
+	end end
+	ok("map: ... and cut to the panel", inside)
+	near("map: Orgrimmar's driver is where they stand", pinOf("Orgy"), expect(1414, world(1454, 0.5, 0.6)))
+	near("map: Booty Bay's is on the other continent", pinOf("Boot"), expect(1415, world(1434, 0.27, 0.77)))
+	near("map: one without a position is at the destination", pinOf("Nopos"), expect(1414, world(1413, W.ExactPlace("Ratchet").x, W.ExactPlace("Ratchet").y)))
+	ok("map: ... and paler", pinOf("Nopos").surface.fill.parts[1].color[4] < 1 and pinOf("Orgy").surface.fill.parts[1].color[4] == 1)
+	ok("map: one nobody can place is left off", not pinOf("Nowhere"))
+	near("map: a white dot is where you are", f.me, expect(1414, world(1411, 0.5, 0.5)))
+	ok("map: those who stand together share a pin with a number", pinOf("Tana") == pinOf("Tanb") and pinOf("Tana").count.text == "3")
+	ok("map: no row until a pin is clicked", #rows() == 0 and shows("Pick a driver"))
+	clean("map " .. shape)
+
+	-- the pin's Warlocks one after the other
+	local hit2 = M.click(pinOf("Tana"))
+	eq("pin: a click shows the cheapest free one there", names(), "Tanb")
+	ok("pin: ... and books nobody", not W.ride and hit2 == pinOf("Tana") and not hit2.did)
+	ok("pin: its tip has the name, the place and the price", GameTooltip.lines[1] == "Tanb" and GameTooltip.lines[2] == W.PlaceLabel("Gadgetzan") and GameTooltip.lines[3] == W.Money(2000), table.concat(GameTooltip.lines, "/"))
+	M.click(pinOf("Tana")) eq("pin: the next click the next one", names(), "Tana")
+	M.click(pinOf("Tana")) eq("pin: then the busy one", names(), "Tanc")
+	M.click(pinOf("Tana")) eq("pin: and round again", names(), "Tanb")
+
+	-- into Tanaris and out
+	M.clickAt(expect(1414, world(1446, 0.2, 0.8)))
+	eq("zoom: a click on a zone opens it", f.panes[1].mapID .. " " .. #f.panes, "1446 1")
+	ok("zoom: its name and Back show, and the row stays", shows("Tanaris") and button("Back") and names() == "Tanb")
+	near("zoom: the pin is on the exact spot", pinOf("Tanb"), expect(1446, world(1446, 0.515, 0.285)))
+	ok("zoom: only who is there has a pin", not pinOf("Orgy") and not f.me:IsVisible())
+	eq("zoom: its art has every tile", tiles(), 12)
+	M.clickAt(expect(1446, world(9001, 0.5, 0.5)))
+	eq("zoom: a cave stays with its zone", f.panes[1].mapID, 1446)
+	M.clickAt(select(1, onScreen(20, 200)), select(2, onScreen(20, 200)), "RightButton")
+	eq("zoom: a right click goes out", #f.panes, 2)
+	M.clickAt(expect(1414, world(1411, 0.8, 0.5)))
+	eq("zoom: Durotar", f.panes[1].mapID, 1411)
+	ok("zoom: the city's driver shows on the zone around it", pinOf("Orgy"))
+	M.clickAt(expect(1411, world(1454, 0.7, 0.85)))
+	eq("zoom: a city opens from its zone", f.panes[1].mapID, 1454)
+	M.click(button("Back")) eq("zoom: Back goes to the zone", f.panes[1].mapID, 1411)
+	M.click(button("Back")) ok("zoom: ... and out to both continents", #f.panes == 2 and not button("Back"))
+	M.clickAt(expect(1414, 5000, 3500))
+	eq("zoom: the open sea opens nothing", #f.panes, 2)
+	M.clickAt(expect(1415, world(1434, 0.5, 0.5))) UI.Toggle(false) UI.Toggle(true) M.run(1)
+	ok("zoom: the window opens on both continents again", #f.panes == 2 and #rows() == 0)
+	clean("zoom " .. shape)
+end
+
+-- the row's Request, out of combat and in it
+local f = mapPage()
+M.click(pinOf("Orgy")) M.run(3)
+eq("card: the clicked driver", names(), "Orgy")
+hit, did = M.click(rows()[1].request)
+eq("card: the secure button takes the click", hit.name, "WuberRequestButton")
+ok("card: its whisper goes to that driver", did and did:find("^/w Orgy "), did)
+ok("card: the ride is asked for, and its page shows", W.ride and W.ride.driverKey == "orgy" and ui.tab == "Ride" or false)
+M.run(1)
+ok("card: ... with Cancel", button("Cancel request") and not WuberRequestButton:IsVisible())
+ok("ride: the Ride page has no map", not f:IsVisible())
+UI.SelectTab("Map") M.run(1)
+ok("ride: the destination is marked and named", f.goal:IsVisible() and shows("Orgrimmar"))
+near("ride: ... at the driver's own spot", f.goal, expect(1414, world(1454, 0.5, 0.6)))
+W.drivers.orgy.dest, W.ride.dest = "Ratchet", "Ratchet" W.drivers.orgy = nil redraw()
+near("ride: or at the place itself", f.goal, expect(1414, world(1413, W.ExactPlace("Ratchet").x, W.ExactPlace("Ratchet").y)))
+M.click(pinOf("Boot")) M.click(pinOf("Tana")) M.run(1)
+ok("ride: Request is off while one is on", rows()[1].request.inactive == true)
+M.mouse = nil W.ClearRide() M.run(60)
+driver("Orgy", 9000, "Orgrimmar", { mapID = 1454, x = 0.5, y = 0.6 })
+for _, d in pairs(W.drivers) do d.heard, d.at, d.last = M.now, M.now, M.now end
+redraw("RIDE")
+ok("ride: the mark goes with it", not f.goal:IsVisible())
+clean("card")
+
+-- the row changes under the pointer: a click at that moment asks nobody
+M.click(pinOf("Orgy")) M.run(2)
+req = rows()[1].request
+M.mouse = req M.script(req, "OnEnter") M.run(1)
+ok("card: (the secure button is up)", WuberRequestButton:IsVisible())
+local function press()
+	local b = M.top(middle(req))
+	M.script(b, "PreClick", "LeftButton", false)
+	local text = b.attrs.macrotext or ""
+	M.script(b, "OnClick", "LeftButton", false) M.script(b, "PostClick", "LeftButton", false)
+	return text
+end
+pinOf("Boot").scripts.OnClick(pinOf("Boot"), "LeftButton")
+ui.mapPick = "tana" UI.RefreshNow()
+eq("moved: (another Warlock is on the row)", names(), "Tana")
+sent = press()
+ok("moved: a click that very moment asks nobody", sent == "" and not W.ride, sent)
+M.run(2)
+W.drivers.tana.price = 90000 UI.RefreshNow()
+sent = press()
+ok("price: a dearer one that just came asks nobody", sent == "" and not W.ride, sent)
+M.run(3) W.drivers.tana = nil UI.RefreshNow()
+ok("gone: the row goes, and the secure button with it", #rows() == 0 and not WuberRequestButton:IsVisible())
+M.run(3)
+ok("gone: nobody takes their place", #rows() == 0)
+-- the secure button always belongs to the row that shows
+M.click(pinOf("Boot")) M.mouse = nil M.run(3)
+ok("paused: no Request for a paused one", rows()[1].request.inactive and not WuberRequestButton:IsVisible())
+clean("moved on the map")
+
+M.click(pinOf("Orgy")) M.run(2)
+M.mouse = rows()[1].request M.script(M.mouse, "OnEnter") M.run(1)
+M.combat(true) M.run(1)
+ok("combat: a fight takes the secure button from the map too", not WuberRequestButton:IsVisible())
+M.click(pinOf("Tanb")) M.clickAt(expect(1414, world(1446, 0.2, 0.8)))
+eq("combat: pins and zones still work", names() .. " " .. f.panes[1].mapID, "Tanb 1446")
+M.click(button("Back")) M.click(pinOf("Orgy")) M.run(2)
+hit = M.click(rows()[1].request)
+ok("combat: Request works on the plain button", not hit.name and W.ride and W.ride.driverKey == "orgy", hit.name)
+UI.SelectTab("Map") M.run(1) UI.SelectTab("Ride") M.run(1) M.combat(false) M.run(2)
+W.ClearRide() M.mouse = nil
+clean("map in combat")
+
+-- Danger, nothing on the game's own maps, nothing done while the tab is hidden
+UI.SelectTab("Map") M.run(1)
+danger = UI.DangerOf
+UI.DangerOf = function(d) if d and d.name == "Boot" then return 2, 60 end return danger(d) end
+redraw()
+ok("pin: a small red mark for Danger", pinOf("Boot").danger:IsVisible() and not pinOf("Orgy").danger:IsVisible())
+local here = f.me:GetLeft()
+M.here = { 1446, 0.5, 0.5 } M.run(2)
+ok("map: your dot follows you while the tab is open", f.me:IsVisible() and f.me:GetLeft() ~= here)
+M.here = { 1446 } M.run(2)
+ok("map: no dot without a position", not f.me:IsVisible())
+M.here = { 1446, 0, 0 } M.run(2)
+ok("map: nor for the game's 0, 0", not f.me:IsVisible())
+local asked = M.asked
+M.run(10)
+eq("map: the art is laid once, not each second", M.asked, asked)
+local drawn, list = 0, UI.Drivers
+UI.Drivers = function(...) drawn = drawn + 1 return list(...) end
+M.run(5)
+ok("map: (it is drawn once a second while open)", drawn >= 4 and drawn <= 6, drawn)
+UI.SelectTab("Settings") M.run(2) drawn = 0 M.run(20)
+eq("hidden: nothing is drawn while another tab is open", drawn, 0)
+UI.SelectTab("Map") UI.Toggle(false) M.run(2) drawn = 0 M.run(20)
+eq("hidden: nor while the window is shut", drawn, 0)
+UI.Drivers = list
+ok("game map: nothing hangs on it", #WorldMapFrame.kids == 0 and not WorldMapFrame.hooks and next(WorldMapFrame.scripts) == nil)
+local anchored
+for _, x in ipairs(M.frames) do for _, p in ipairs(x.points) do if p[2] == WorldMapFrame or p[2] == Minimap and x ~= WuberMinimapButton then anchored = true end end end
+ok("game map: nothing is anchored to it or to the minimap", not anchored)
+ok("minimap: only the one button", #Minimap.kids == 1 and Minimap.kids[1] == WuberMinimapButton and not Minimap.hooks)
+clean("hidden map")
+
+-- a client that knows less
+for _, o in ipairs({ "noart", "noworld", "noat" }) do
+	start("MAGE")
+	openMap({ [o] = true })
+	f = mapPage()
+	ok(o .. ": both continents still show", #f.panes == 2 and #pins() > 0 or o == "noworld")
+	if o == "noart" then
+		eq("noart: pins on plain glass", tiles(), 0)
+		near("noart: ... at their spots", pinOf("Orgy"), expect(1414, world(1454, 0.5, 0.6)))
+	elseif o == "noat" then
+		M.clickAt(expect(1414, world(1446, 0.2, 0.8)))
+		eq("noat: a click on a zone does nothing", #f.panes, 2)
+	else
+		M.clickAt(onScreen(60, 180))
+		ui.mapPath = { 1446 } UI.RefreshNow()
+		near("noworld: a driver is still exact on the map they are on", pinOf("Tanb"), expect(1446, world(1446, 0.515, 0.285)))
+	end
+	clean(o)
+end
+start("MAGE")
+C_Map, CreateVector2D = false, nil
+driver("Orgy", 9000, "Orgrimmar", { mapID = 1454, x = 0.5, y = 0.6 })
+UI.Toggle(true) UI.SelectTab("Map") M.run(2)
+ok("no map data at all: the tab still opens and says so", shows("Position not shared by the game here"))
+W.drivers = {} redraw()
+ok("nobody online: one line says so", shows("No drivers online") and #pins() == 0)
+clean("no map data")
 
 -- words set before the game has loaded their font are drawn blank until they are set again
 start("WARLOCK")

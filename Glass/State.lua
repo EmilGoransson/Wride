@@ -11,7 +11,8 @@ W.UI = UI
 -- (Drive/Button.lua keeps the big button clear of the window; there is no phone frame round it any more)
 UI.PHONE = { bezel = 0, status = 0, home = 0 }
 
--- tab: "Ride" | "Drive" | "Settings"; filter: { place?, text }; dismissed / toasted: by ride id; opens: how often the window opened
+-- tab: "Ride" | "Map" | "Drive" | "Settings"; filter: { place?, text }; dismissed / toasted: by ride id; opens: how often the window opened;
+-- mapPath, mapPick: the zones open on the Map tab, and the key of the driver on its card
 local ui = { tab = "Ride", screen = "home", dismissed = {}, toasted = {}, opens = 0 }
 UI.state = ui
 Mod.ui = ui
