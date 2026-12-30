@@ -1,7 +1,7 @@
 -- Module: Glass.Widgets
 -- Purpose: the few controls every screen is made of: button, row, text field, switch, stepper, scroll area. Still: a
 --   control only changes when it is told to.
--- API: W.Glass (G): G.Script, G.Button, G.Box, G.Field, G.Switch, G.Stepper, G.Scroll
+-- API: W.Glass (G): G.Script, G.Button, G.Round, G.Box, G.Field, G.Switch, G.Stepper, G.Scroll
 local _, W = ...
 W.Module("Glass.Widgets", { "Glass.Theme" })
 local T = W.Theme
@@ -64,6 +64,30 @@ function G.Button(parent, w, h, style, text, onClick)
 	end
 	paint(b)
 	b.label:SetText(text)
+	return b
+end
+
+-- a round button with a picture of Media/glass in place of words, grey until the pointer is on it. picture: its size;
+-- colour, alpha: its glass. b:SetLit(on): the picture in the accent colour
+function G.Round(parent, size, file, picture, colour, alpha, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(size, size)
+	b.surface = T.Surface(b, colour, alpha, size / 2)
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetSize(picture, picture)
+	b.icon:SetPoint("CENTER")
+	b.icon:SetTexture(T.MEDIA .. "glass\\" .. file)
+	local function look() b.icon:SetVertexColor(T.RGB(b.lit and "accent" or b.over and "white" or "muted")) end
+	function b.SetLit(_, on) b.lit = on == true look() end
+	b:SetScript("OnEnter", function() b.over = true look() end)
+	b:SetScript("OnLeave", function() b.over = nil look() end)
+	b:SetScript("OnHide", function() b.over = nil look() end)
+	b:RegisterForClicks("LeftButtonUp")
+	G.Script(b, "OnClick", function()
+		W.Sound("click")
+		onClick(b)
+	end)
+	b:SetLit(false)
 	return b
 end
 

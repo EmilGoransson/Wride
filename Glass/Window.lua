@@ -1,7 +1,7 @@
 -- Module: Glass.Window
 -- Purpose: the one window: its frame, the tabs, opening and closing, when it draws, and the minimap button.
 -- API: UI.Toggle, UI.Show, UI.ShowDrive, UI.SelectTab, UI.IsShown, UI.Opens, UI.Refresh, UI.RefreshNow, UI.ApplyScale, UI.FlashMinimap,
---   UI.SyncMinimap; from this module: Page(tab, build, shown), W, H
+--   UI.SyncMinimap; from this module: Page(tab, build, shown), AskDrivers, W, H
 -- Drawing: a page draws on events only, at most ten times a second. A page that shows a countdown answers true, and is then
 --   drawn again a second later; that is the only timer.
 local _, W = ...
@@ -14,7 +14,7 @@ local WIDTH, HEIGHT, PAD, TOP = 380, 500, 16, 56
 Mod.INNER, Mod.BODY = WIDTH - PAD * 2, HEIGHT - TOP - PAD
 
 local ORDER = { "Ride", "Map", "Drive", "Settings" }
-local WIDE = { Ride = 66, Map = 62, Drive = 74, Settings = 94 } -- (with the gaps and the close button: the whole width)
+local WIDE = { Ride = 66, Map = 62, Drive = 74, Settings = 94 } -- (their width while there is room: tabWidths)
 local pages = {} -- tab -> { build(body) -> page { Draw() -> countdown?, Wheel? }, shown() }
 
 function Mod.Page(tab, build, shown) pages[tab] = { build = build, shown = shown } end
@@ -29,8 +29,40 @@ end
 -- Drawing
 ---------------------------------------------------------------------------
 
+-- All four tabs (a Warlock's window) leave too little room beside the two round buttons: each is then as wide as its word,
+-- with the same room round every word. Settled once the font is there (its words measure nothing before).
+local BUTTON, BETWEEN = 28, 6
+local settled
+local function tabWidths()
+	local shown, sum = {}, 0
+	for _, tab in ipairs(ORDER) do
+		if tabShown(tab) then shown[#shown + 1] = tab sum = sum + WIDE[tab] end
+	end
+	if settled == #shown then return end
+	local room = Mod.INNER - 2 * (BUTTON + BETWEEN) - (#shown - 1) * BETWEEN
+	local words, total = {}, 0
+	for _, tab in ipairs(shown) do
+		local label = ui.win.tabs[tab].label
+		T.Fit(label, WIDTH)
+		words[tab] = N((label.GetUnboundedStringWidth or label.GetStringWidth)(label)) or 0
+		total = total + words[tab]
+	end
+	local known = true
+	for _, tab in ipairs(shown) do
+		known = known and words[tab] > 0
+	end
+	for _, tab in ipairs(shown) do
+		local w = WIDE[tab]
+		if sum > room then w = known and words[tab] + (room - total) / #shown or w * room / sum end
+		ui.win.tabs[tab]:SetWidth(w)
+		T.Fit(ui.win.tabs[tab].label, w - 12)
+	end
+	settled = known and #shown or nil
+end
+
 local function drawTabs()
 	local x = PAD
+	tabWidths()
 	for _, tab in ipairs(ORDER) do
 		local b = ui.win.tabs[tab]
 		local on = tabShown(tab)
@@ -39,7 +71,7 @@ local function drawTabs()
 			b:ClearAllPoints()
 			b:SetPoint("TOPLEFT", ui.win, "TOPLEFT", x, -14)
 			b:SetStyle(tab == ui.tab and "main" or "plain")
-			x = x + b:GetWidth() + 6
+			x = x + b:GetWidth() + BETWEEN
 		end
 	end
 end
@@ -180,6 +212,32 @@ local function drag(on)
 	end
 end
 
+-- asks every driver for their place, price and state now; the lists follow as they answer. -> whether they were asked
+function Mod.AskDrivers()
+	local ok, why = call(W.Ping)
+	if ok then
+		W.Sound("ping")
+		UI.Toast(why == "recent" and W.L["Drivers were just asked - they're answering"] or W.L["Asked every driver to check in"], "info")
+	elseif tonumber(why) then UI.Toast(W.Lf("You can ping again in %s s", why), "info")
+	else UI.Toast(W.L["Can't ping right now"], "warn") end
+	return ok == true
+end
+
+-- the round button that asks them, at one place on every tab; its swirl is blue while the answers come in
+local function newRefresh(win)
+	local asked = 0
+	local b = G.Round(win, BUTTON, "swirl", 18, "white", 0.1, function(b)
+		UI.Refresh()
+		if not Mod.AskDrivers() then return end
+		asked = asked + 1
+		local mine = asked
+		b:SetLit(true)
+		W.After(3, function() if asked == mine then b:SetLit(false) end end)
+	end)
+	T.Tip(b, W.L["Refresh"])
+	return b
+end
+
 local function build()
 	if ui.win then return ui.win end
 	local win = CreateFrame("Frame", "WuberFrame", UIParent)
@@ -200,9 +258,11 @@ local function build()
 		local b = G.Button(win, WIDE[tab], 28, "plain", words[tab], function() UI.SelectTab(tab) end)
 		win.tabs[tab] = b
 	end
-	win.close = G.Button(win, 28, 28, "plain", "\195\151", function() UI.Toggle(false) end)
+	win.close = G.Button(win, BUTTON, BUTTON, "plain", "\195\151", function() UI.Toggle(false) end)
 	win.close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -14)
 	T.Tip(win.close, W.L["Close"])
+	win.refresh = newRefresh(win)
+	win.refresh:SetPoint("RIGHT", win.close, "LEFT", -BETWEEN, 0)
 
 	G.Script(win, "OnShow", function()
 		ui.opens = ui.opens + 1

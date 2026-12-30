@@ -43,7 +43,7 @@ To update, delete the old `Wride` folder and put the new one in its place. Your 
 
 ## Use
 
-Type `/wride` (or `/wyft`) or click the minimap button. `/wride <place>` searches for a place. You can also set a key in the game's Key Bindings, under Wride.
+Type `/wride` (or `/wyft`) or click the minimap button. `/wride <place>` searches for a place. You can also set a key in the game's Key Bindings, under Wride. The round button beside the close button asks every Warlock for fresh details.
 
 - **Ride**: search for a place or a Warlock and click Request. Your ride is then followed here, step by step.
 - **Map**: every Warlock on a map of both continents. Click a zone to open it, right-click to go back. Click a pin to see who is there.

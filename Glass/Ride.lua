@@ -270,14 +270,7 @@ local function buildList(body)
 	f.empty:SetPoint("TOP", f, "TOP", 0, -140)
 	f.empty:SetWidth(INNER - 40)
 	f.empty:SetWordWrap(true)
-	f.ping = G.Button(f, 170, 34, "plain", W.L["Ping drivers"], function()
-		local ok, why = call(W.Ping)
-		if ok then
-			W.Sound("ping")
-			UI.Toast(why == "recent" and W.L["Drivers were just asked - they're answering"] or W.L["Asked every driver to check in"], "info")
-		elseif tonumber(why) then UI.Toast(W.Lf("You can ping again in %s s", why), "info")
-		else UI.Toast(W.L["Can't ping right now"], "warn") end
-	end)
+	f.ping = G.Button(f, 170, 34, "plain", W.L["Ping drivers"], Win.AskDrivers)
 	f.ping:SetPoint("TOP", f.empty, "BOTTOM", 0, -14)
 	f.rows = {}
 	return f

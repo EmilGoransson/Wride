@@ -22,7 +22,8 @@ local function cover(px, py, test)
 	return n / (SS * SS)
 end
 
-local function write(name, alpha)
+local function write(name, alpha, size)
+	local N = size or N
 	local f = assert(io.open(root .. "/Media/glass/" .. name .. ".tga", "wb"))
 	-- uncompressed 32-bit, top-left origin
 	f:write(string.char(0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, N % 256, math.floor(N / 256), N % 256, math.floor(N / 256), 32, 0x28))
@@ -49,3 +50,21 @@ write("sheen", function(x, y)
 	local t = y / (N - 1)
 	return cover(x, y, function(a, b) return inside(a, b, 0) end) * (1 - t) ^ 2
 end)
+-- the swirl of the addon's icon (docs/icon.svg) as two thin arms. 32 x 32, near the size it is shown at: the game would
+-- draw a bigger one with ragged edges
+local SW, arms = 32, {}
+for i = 0, 60 do
+	local t = i / 60
+	local r, a = 14 * (0.30 + 0.62 * t), math.rad(-90 + 230 * t)
+	for turn = 0, 1 do
+		arms[#arms + 1] = { SW / 2 + r * math.cos(a + turn * math.pi), SW / 2 + r * math.sin(a + turn * math.pi) }
+	end
+end
+write("swirl", function(x, y)
+	return cover(x, y, function(a, b)
+		for _, p in ipairs(arms) do
+			if (a - p[1]) ^ 2 + (b - p[2]) ^ 2 <= 1.25 ^ 2 then return true end
+		end
+		return false
+	end)
+end, SW)

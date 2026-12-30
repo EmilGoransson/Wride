@@ -330,6 +330,26 @@ do -- the game's map opens over the window: no secure button is left on the map 
 	W.ride = nil redraw("RIDE") clean("world map")
 end
 
+do -- the round button asks every driver, and is blue while they answer; it stays where it is on every tab
+	local b, ping, asked, answer = WuberFrame.refresh, W.Ping, 0, true
+	local x, y = b:GetLeft(), b:GetTop()
+	W.Ping = function() asked = asked + 1 if answer then return true end return false, 7 end
+	eq("refresh: it is round", b:GetWidth(), b:GetHeight())
+	for i, tab in ipairs({ "Map", "Settings", "Ride" }) do
+		UI.SelectTab(tab) M.run(1)
+		ok("refresh (" .. tab .. "): it is at the same place", b:IsVisible() and b:GetLeft() == x and b:GetTop() == y)
+		M.click(b)
+		ok("refresh (" .. tab .. "): a click asks the drivers", asked == i and b.lit == true)
+		M.run(4)
+		ok("refresh (" .. tab .. "): ... and it is grey again after that", b.lit == false)
+	end
+	answer = false
+	M.click(b)
+	ok("refresh: too soon: it stays grey", asked == 4 and b.lit == false)
+	M.run(4)
+	W.Ping = ping
+	redraw() clean("refresh")
+end
 do -- the press on Request that takes the keyboard from the search box moves nothing under the pointer
 	local kept = W.drivers
 	W.drivers = {}
@@ -566,7 +586,7 @@ for _, l in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zh
 	for tab, b in pairs(tabs) do if not b:IsVisible() or b.label:GetStringWidth() > b:GetWidth() - 12 then bad = tab .. " " .. b.label.text end end
 	ok(l .. ": Cheapest is translated", W.L["Cheapest"] ~= "Cheapest")
 	ok(l .. ": all four tabs show, each with its word whole", not bad, bad)
-	ok(l .. ": ... clear of the close button", tabs.Settings:GetRight() <= WuberFrame.close:GetLeft())
+	ok(l .. ": ... clear of the refresh button, and that of the close button", tabs.Settings:GetRight() <= WuberFrame.refresh:GetLeft() and WuberFrame.refresh:GetRight() <= WuberFrame.close:GetLeft())
 	clean(l)
 end
 
