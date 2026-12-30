@@ -439,8 +439,6 @@ W.OnLogin(function()
 	db().ruleset = W.RulesetSure() -- for tools/build-seeds.js and the Wyft Helper (2.8.2: never a guess)
 	W.Safe("restore finished", W.RestoreFinished)
 	W.Safe("restore reach", BeaconsMod.restoreReach)
-	local fxm = W.Mod("FX.Moments") -- (it loads later: its moments for the saved ride are marked seen first)
-	if fxm and fxm.markRestored then W.Safe("restore moments", fxm.markRestored) end
 	W.Safe("restore ride", restoreRide)
 	if W.OnNetwork() then
 		W.CheckChannel(false) -- after a /reload: still in it, beacon at once

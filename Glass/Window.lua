@@ -1,0 +1,371 @@
+-- Module: Glass.Window
+-- Purpose: the one window: its frame, the tabs, opening and closing, when it draws, and the minimap button.
+-- API: UI.Toggle, UI.Show, UI.ShowDrive, UI.SelectTab, UI.IsShown, UI.Opens, UI.Refresh, UI.RefreshNow, UI.ApplyScale, UI.FlashMinimap,
+--   UI.SyncMinimap; from this module: Page(tab, build, shown), W, H
+-- Drawing: a page draws on events only, at most ten times a second. A page that shows a countdown answers true, and is then
+--   drawn again a second later; that is the only timer.
+local _, W = ...
+local Mod = W.Module("Glass.Window", { "Glass.State", "Glass.Widgets", "Glass.Secure" })
+local S = W.Mod("Glass.State")
+local T, G, UI, ui = W.Theme, W.Glass, W.UI, S.ui
+local call, inCombat, N = S.call, S.inCombat, W.Num
+
+local WIDTH, HEIGHT, PAD, TOP = 380, 500, 16, 56
+Mod.INNER, Mod.BODY = WIDTH - PAD * 2, HEIGHT - TOP - PAD
+
+local ORDER = { "Ride", "Drive", "Settings" }
+local pages = {} -- tab -> { build(body) -> page { Draw() -> countdown?, Wheel? }, shown() }
+
+function Mod.Page(tab, build, shown) pages[tab] = { build = build, shown = shown } end
+
+local function tabShown(tab)
+	local p = pages[tab]
+	return p ~= nil and (p.shown == nil or p.shown() == true)
+end
+
+---------------------------------------------------------------------------
+-- Drawing
+---------------------------------------------------------------------------
+
+local function drawTabs()
+	local x = PAD
+	for _, tab in ipairs(ORDER) do
+		local b = ui.win.tabs[tab]
+		local on = tabShown(tab)
+		b:SetShown(on)
+		if on then
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", ui.win, "TOPLEFT", x, -14)
+			b:SetStyle(tab == ui.tab and "main" or "plain")
+			x = x + b:GetWidth() + 6
+		end
+	end
+end
+
+local ticking
+function UI.RefreshNow()
+	ui.dirty = nil
+	if not UI.IsShown() then return end
+	if not tabShown(ui.tab) then ui.tab = "Ride" end
+	drawTabs()
+	for _, tab in ipairs(ORDER) do
+		local p = pages[tab]
+		if p and tab == ui.tab and not p.page then
+			local body = CreateFrame("Frame", nil, ui.win)
+			body:SetSize(Mod.INNER, Mod.BODY)
+			body:SetPoint("TOPLEFT", ui.win, "TOPLEFT", PAD, -TOP)
+			p.body, p.page = body, p.build(body)
+		end
+		if p and p.body then p.body:SetShown(tab == ui.tab) end
+	end
+	local page = pages[ui.tab].page
+	ui.onWheel = page.Wheel
+	local ok, counts = pcall(page.Draw)
+	if not ok then W.Error("draw " .. ui.tab, counts) end
+	UI.SyncSecure()
+	if inCombat() and W.Driver and W.Driver.SyncDock then W.Driver.SyncDock() end
+	if ok and counts and not ticking then
+		ticking = true
+		W.After(1, function() ticking = nil UI.RefreshNow() end)
+	end
+end
+
+function UI.Refresh()
+	if ui.dirty or not UI.IsShown() then return end
+	ui.dirty = true
+	W.After(0.1, function() if ui.dirty then UI.RefreshNow() end end)
+end
+
+---------------------------------------------------------------------------
+-- Size, place, layer
+---------------------------------------------------------------------------
+
+-- the saved size (Settings), never larger than the screen
+function UI.WantedScale()
+	local s = math.max(0.5, math.min(2, N(W.db and W.db.scale) or 1))
+	local fits = T.ScreenShare(WIDTH, HEIGHT, { 0.96, 0.96 })
+	return fits and math.min(s, fits) or s
+end
+
+local function place()
+	local win = ui.win
+	win:ClearAllPoints()
+	local p = W.db and W.db.pos
+	if type(p) == "table" and type(p[1]) == "string" and type(p[2]) == "string" and tonumber(p[3]) and tonumber(p[4])
+		and pcall(win.SetPoint, win, p[1], UIParent, p[2], tonumber(p[3]), tonumber(p[4])) then return end
+	win:ClearAllPoints()
+	win:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+end
+
+local function savePlace()
+	local win = ui.win
+	local l, t, uh = N(win:GetLeft()), N(win:GetTop()), N(UIParent:GetHeight())
+	local ue, we = N(UIParent:GetEffectiveScale()), N(win:GetEffectiveScale())
+	if l and t and uh and ue and we and we > 0 and W.db then
+		W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor(l + 0.5), math.floor(t - uh * ue / we + 0.5) }
+	end
+end
+
+function UI.ApplyScale()
+	local win = ui.win
+	if not win then return end
+	local s, was = UI.WantedScale(), N(win:GetScale()) or 1
+	if math.abs(was - s) < 0.0001 then return end
+	-- its top left corner stays where it is
+	local p = W.db and W.db.pos
+	if type(p) == "table" and p[1] == "TOPLEFT" and p[2] == "TOPLEFT" and win:IsShown() then
+		W.db.pos = { p[1], p[2], math.floor((tonumber(p[3]) or 0) * was / s + 0.5), math.floor((tonumber(p[4]) or 0) * was / s + 0.5) }
+	end
+	win:SetScale(s)
+	place()
+	UI.SyncSecure()
+end
+
+-- HIGH; above the open world map; and above a big button that the fight froze where the window has gone since
+local stale
+local function raise()
+	local strata, level = "HIGH", 10
+	if stale then strata, level = "FULLSCREEN_DIALOG", 600 end
+	strata, level = S.OverMap(strata, level)
+	ui.win:SetFrameStrata(strata)
+	ui.win:SetFrameLevel(level)
+end
+W.Listen("DRIVE_BUTTON_STALE", function(on)
+	stale = on and true or nil
+	if ui.win then raise() end
+end)
+
+---------------------------------------------------------------------------
+-- The window
+---------------------------------------------------------------------------
+
+local function drag(on)
+	local win = ui.win
+	if on == (ui.moving == true) then return end
+	if on then
+		ui.moving = true
+		UI.HideSecure()
+		W.Fire("WINDOW_DRAG", true)
+		win:StartMoving()
+	else
+		win:StopMovingOrSizing()
+		ui.moving = nil
+		savePlace()
+		W.Fire("WINDOW_DRAG", false)
+		W.Fire("WINDOW_SHOWN", true) -- (Drive.Button makes room)
+		UI.SyncSecure()
+	end
+end
+
+local function build()
+	if ui.win then return ui.win end
+	local win = CreateFrame("Frame", "WuberFrame", UIParent)
+	ui.win = win
+	win:Hide()
+	win:SetSize(WIDTH, HEIGHT)
+	win:SetClampedToScreen(true)
+	win:SetMovable(true)
+	win:EnableMouse(true)
+	win.surface = T.Glass(win, 20)
+	win:RegisterForDrag("LeftButton")
+	G.Script(win, "OnDragStart", function() drag(true) end)
+	G.Script(win, "OnDragStop", function() drag(false) end)
+
+	win.tabs = {}
+	local words = { Ride = W.L["Ride"], Drive = W.L["Drive"], Settings = W.L["Settings"] }
+	for _, tab in ipairs(ORDER) do
+		local b = G.Button(win, tab == "Settings" and 104 or 84, 28, "plain", words[tab], function() UI.SelectTab(tab) end)
+		win.tabs[tab] = b
+	end
+	win.close = G.Button(win, 28, 28, "plain", "\195\151", function() UI.Toggle(false) end)
+	win.close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -14)
+	T.Tip(win.close, W.L["Close"])
+
+	G.Script(win, "OnShow", function()
+		ui.opens = ui.opens + 1
+		W.Sound("open")
+		if W.FindLog then call(W.FindLog.Window, true) end
+	end)
+	G.Script(win, "OnHide", function()
+		if ui.moving then drag(false) end
+		UI.HideSecure()
+		if W.Driver and W.Driver.SyncDock then W.Driver.SyncDock() end
+		W.Fire("WINDOW_SHOWN", false)
+		W.Sound("close")
+		if W.FindLog then call(W.FindLog.Window, false) end
+	end)
+	if type(UISpecialFrames) == "table" and not W.GamepadUI() then table.insert(UISpecialFrames, "WuberFrame") end
+	return win
+end
+
+function UI.IsShown() return ui.win ~= nil and ui.win:IsShown() == true end
+function UI.Opens() return ui.opens end
+
+-- the window beside a big button the player placed themselves (that one never moves for it)
+local function besideButton()
+	local B = W.Drive and W.Drive.Button
+	local box = type(B) == "table" and call(B.PlacedBox)
+	local win = ui.win
+	local ue, we = N(UIParent:GetEffectiveScale()), N(win:GetEffectiveScale())
+	local l, r, b, t = N(win:GetLeft()), N(win:GetRight()), N(win:GetBottom()), N(win:GetTop())
+	local sw, sh = N(UIParent:GetWidth()), N(UIParent:GetHeight())
+	if not (box and ue and we and l and r and b and t and sw and sh) then return end
+	local k = we / ue
+	l, r, b, t = l * k, r * k, b * k, t * k
+	if not (l < box[2] and r > box[1] and b < box[4] and t > box[3]) then return end
+	local w = r - l
+	local x = box[2] + 8 + w <= sw and box[2] + 8 or (box[1] - 8 - w >= 0 and box[1] - 8 - w) or nil
+	if not x then return end
+	win:ClearAllPoints()
+	win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x / k, (t - sh) / k)
+end
+
+-- UI.Toggle(true | false | nil): nil flips
+function UI.Toggle(show)
+	local win = build()
+	if show == nil then show = not win:IsShown() end
+	if not show then
+		win:Hide()
+		return
+	end
+	raise()
+	if win:IsShown() then return end
+	win:SetScale(UI.WantedScale())
+	place()
+	win:Show()
+	besideButton()
+	UI.RefreshNow()
+	W.Fire("WINDOW_SHOWN", true)
+end
+
+function UI.SelectTab(tab)
+	if tab == "Clickers" then tab = "Drive" end -- (the crew part of the Drive tab)
+	if not pages[tab] then return end
+	if tab == "Ride" and ui.tab == "Ride" then ui.peek = nil end
+	ui.tab = tab
+	UI.RefreshNow()
+end
+
+-- UI.Show("home" | "ride" | "confirm", driver key | "drive" | "settings"): opens the window there
+function UI.Show(screen, arg)
+	screen = tostring(screen or "home"):lower()
+	build()
+	local tab = "Ride"
+	if screen == "drive" then tab = "Drive"
+	elseif screen == "settings" or screen == "help" then tab = "Settings"
+	elseif screen == "home" then
+		local rv = S.RideView()
+		ui.peek = rv and rv.id -- (a look at the list during a ride, until its next step)
+	elseif screen == "confirm" then
+		local d = UI.Driver(arg)
+		if d then ui.filter = { key = d.key, text = d.short } end
+	else
+		ui.peek = nil
+	end
+	ui.tab = tab
+	UI.Toggle(true)
+	UI.RefreshNow()
+end
+-- the Drive tab, on its page ("console") or its crew ("crew", "wizard")
+function UI.ShowDrive(screen)
+	ui.driveCrew = (screen == "crew" or screen == "wizard") or nil
+	UI.Show("drive")
+end
+
+---------------------------------------------------------------------------
+-- What draws it again
+---------------------------------------------------------------------------
+
+for _, name in ipairs({ "DRIVERS", "RIDE", "NETWORK", "PROVIDER", "REQUESTS", "DRIVE", "DRIVE_CREW", "DRIVE_MODE", "DRIVE_LOG", "RITUAL",
+	"WUBER_HOUR_CHANGED", "CLICKERS", "ADVERT", "DRIVE_RAID" }) do
+	W.Listen(name, function() UI.Refresh() end)
+end
+W.Listen("SETTINGS", function(key)
+	if key == "scale" then UI.ApplyScale() end
+	if key == "glass" then T.ApplyGlass() end
+	if key == "minimapHidden" then UI.SyncMinimap() end
+	UI.Refresh()
+end)
+for _, event in ipairs({ "GROUP_ROSTER_UPDATE", "ZONE_CHANGED_NEW_AREA", "PARTY_INVITE_REQUEST" }) do W.On(event, function() UI.Refresh() end) end
+-- a fight begins: the secure buttons are put away while that is still allowed (this event comes just before the lockdown)
+W.On("PLAYER_REGEN_DISABLED", function() UI.HideSecure() UI.Refresh() end)
+W.On("PLAYER_REGEN_ENABLED", function() UI.Refresh() end)
+W.On("DISPLAY_SIZE_CHANGED", function() if UI.IsShown() then UI.ApplyScale() end end)
+-- a click outside the window lets go of its text field
+W.On("GLOBAL_MOUSE_DOWN", function()
+	if not UI.IsShown() then return end
+	local e = call(GetCurrentKeyBoardFocus)
+	if type(e) == "table" and e.glassField and not W.Plain(call(e.IsMouseOver, e)) then e:ClearFocus() end
+end)
+
+-- Net.Beacons asks: does the open window's empty list just get its first driver? Then it is drawn without delay.
+W.Mod("Net.Beacons").firstSoon = function()
+	return ui.listEmpty == true and UI.IsShown() and UI.Drivers(1)[1] ~= nil
+end
+
+---------------------------------------------------------------------------
+-- The minimap button: left click the window, right click the Drive tab, drag moves it round the rim
+---------------------------------------------------------------------------
+
+local mini
+local function placeMini()
+	if mini:GetParent() ~= Minimap then return end -- (a button collector has it)
+	local angle = math.rad(N(W.db and W.db.minimapAngle) or 215)
+	local r = (N(Minimap:GetWidth()) or 140) / 2 + 10
+	mini:ClearAllPoints()
+	mini:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
+end
+
+local function buildMini()
+	if mini or type(Minimap) ~= "table" then return end
+	local b = CreateFrame("Button", "WuberMinimapButton", Minimap)
+	mini = b
+	ui.minimap = b
+	b:SetSize(32, 32)
+	b:SetFrameStrata("DIALOG")
+	T.Surface(b, "glass", 0.9, 16)
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetSize(20, 20)
+	b.icon:SetPoint("CENTER")
+	b.icon:SetTexture(T.MEDIA .. "icon")
+	-- a still mark: a click is due (the summon, or the big button while the window is shut)
+	b.mark = CreateFrame("Frame", nil, b)
+	b.mark:SetSize(10, 10)
+	b.mark:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
+	T.Surface(b.mark, "amber", 1, 5, true)
+	b.mark:Hide()
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:RegisterForDrag("LeftButton")
+	G.Script(b, "OnClick", function(_, button)
+		if button == "RightButton" and tabShown("Drive") then
+			if UI.IsShown() and ui.tab == "Drive" then UI.Toggle(false) else UI.ShowDrive("console") end
+		else
+			UI.Toggle()
+		end
+	end)
+	-- it goes to where the pointer lets it go: nothing runs meanwhile
+	G.Script(b, "OnDragStart", function() T.TipHide(b) end)
+	G.Script(b, "OnDragStop", function()
+		local mx, my = Minimap:GetCenter()
+		local x, y = GetCursorPosition()
+		local scale = N(Minimap:GetEffectiveScale())
+		mx, my, x, y = N(mx), N(my), N(x), N(y)
+		if mx and my and x and y and scale and scale > 0 then
+			W.db.minimapAngle = math.floor(math.deg(math.atan2(y / scale - my, x / scale - mx)) + 0.5)
+			placeMini()
+		end
+	end)
+	T.Tip(b, "Wyft", function()
+		local open = 0
+		for _, d in ipairs(UI.Drivers()) do if d.state == "open" then open = open + 1 end end
+		return W.Plural(open, "%d driver open now", "%d drivers open now")
+	end)
+	UI.SyncMinimap()
+end
+function UI.SyncMinimap()
+	if not mini then return end
+	placeMini()
+	mini:SetShown(not W.db.minimapHidden)
+end
+function UI.FlashMinimap(on) if mini then mini.mark:SetShown(on and true or false) end end
+W.OnLogin(buildMini)

@@ -422,29 +422,27 @@ end
 local function wantedPlace()
 	if L.useExplicit then return L.explicit end
 	local ok, place = pcall(function()
-		local kit = W.Mod("UI.Kit")
-		local ui = kit and kit.ui
-		local f = type(ui) == "table" and ui.filter or nil
+		local f = W.Mod("Glass.State").ui.filter
 		return type(f) == "table" and f.place or nil
 	end)
 	if ok and type(place) == "string" and place ~= "" then return place end
 	return ""
 end
 
--- The simple "Where to?" screen when it is up (no place filter, not the driver list, not Advanced, its frame visible): the
--- state table of UI.Kit (read only), where the screen keeps its tiles (whereTiles: { place, served }) and how many first-hand
--- open drivers it counted (whereOpen). nil when it is not up.
+-- The Ride list while it is on screen: { whereTiles = { { place, served } } (the place searched for and whether an open driver heard
+-- first-hand goes there), whereOpen = how many first-hand drivers are open }. nil when it is not up.
 local function whereScreen()
-	local out
-	pcall(function()
-		local ui = W.Mod("UI.Kit").ui
-		if type(ui) ~= "table" or ui.filter or ui.homeList or type(ui.whereTiles) ~= "table" or (W.Advanced and W.Advanced()) then return end
-		local home = W.UI.state.screens.home
-		local f = home and home.where
-		local shown = f and (f.IsVisible or f.IsShown)
-		if shown and shown(f) then out = ui end
-	end)
-	return out
+	local UI = W.UI
+	local ui = W.Mod("Glass.State").ui
+	if not UI.IsShown() or ui.tab ~= "Ride" then return nil end
+	local place, open, served = wantedPlace(), 0, false
+	for _, d in pairs(W.drivers) do
+		if d.state == "open" and not d.told then
+			open = open + 1
+			if place ~= "" and d.dest and W.SamePlace(d.dest, place) then served = true end
+		end
+	end
+	return { whereTiles = place ~= "" and { { place = place, served = served } } or {}, whereOpen = open }
 end
 
 -- Sets the place this rider is looking for ("": everything; nil: go back to reading the rider list's filter).
@@ -1225,7 +1223,7 @@ local function dropAllTold()
 	end
 end
 
--- "Where to?" shows no told row: while one of its tiles has no driver (or it counts no open driver at all) and the home told her
+-- While the place searched for has no driver heard first-hand (or no driver is open at all) and the home told her
 -- of open drivers there (anywhere, when none is open), the cheapest of them (favourites first) get a plain Q, as a round asks;
 -- her own D makes her first-hand and bookable. At most K.WHERE_MAX every K.WHERE_EVERY s, each at most once in K.WHERE_GAP,
 -- and inside the whispered-Q cap of the minute. Nothing changes on screen until a driver answers herself.

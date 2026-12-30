@@ -7,13 +7,24 @@ It uses the same network, so Wyft and Wuber players can see and book each other.
 
 **Only run one of the two at a time.**
 
-## What Wyft changes (modified 29 Dec 2026)
+## What Wyft changes (modified 30 Dec 2026)
 
 - No VIG: the signed key, its badge and its place above cheaper drivers are gone.
 - No founder perks: no special characters, crown, tie-break or private directory.
 - No starter list of driver names that are contacted first.
 - No hidden lists: the lists that hid named characters or their summon counts are gone.
 - No "newer Wuber" notices.
+- A new, small window in a still, dark glass style. No animations.
+
+## The window
+
+- **Ride**: a search box and one row for each Warlock, the cheapest free one first. Your ride takes the list's place while it is on.
+- **Drive** (Warlocks and their crews): open or close, your place and price, the advert, your crew, the riders and the big summon button.
+- **Settings**: window size, glass, sounds, minimap button, price limit, automatic whispers.
+- `/wyft` opens it, `/wyft <place>` searches. Both keys are in the game's Key Bindings under Wyft.
+
+Gone with the old window: maps, flight comparison, tips, weekly recap, Wrapped, trips and earnings pages, badges, nameplate effects, themes, Wyft Eats and Stowaways.
+What they saved is kept in your saved data.
 
 ## What stays the same
 

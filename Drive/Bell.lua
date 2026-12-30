@@ -52,7 +52,6 @@ local GAP = 1 -- seconds between two alert whispers, at least
 local HELLO_EVERY = 600 -- seconds: the crew is told again this often, with the next alert
 local AWAY = 30 -- seconds of quiet after the game says the alert character is not online
 local QUEUE_MAX = 8
-local FLASH = 6 -- seconds the banner flashes
 local SHOWN = 60 -- seconds it then stays, unless clicked
 local MAX_TEAM = 8 -- keys an alert window remembers
 local ASK_MAX = 3 -- new senders the player is asked about, at most, until the next login (or Forget)
@@ -919,16 +918,6 @@ local function showCount()
 	f:Show()
 end
 
-local function flash(g, step)
-	if g ~= gen or not banner or not banner:IsShown() then return end
-	if step >= FLASH * 4 then
-		banner:SetAlpha(1)
-		return
-	end
-	banner:SetAlpha(step % 2 == 0 and 1 or 0.35)
-	W.After(0.25, function() flash(g, step + 1) end)
-end
-
 -- An alert on this (the alert character's) window.
 function DR.BellAlert(text)
 	local b = cfg()
@@ -948,7 +937,6 @@ function DR.BellAlert(text)
 	f:Show()
 	gen = gen + 1
 	local g = gen
-	flash(g, 0)
 	W.After(SHOWN, function() if g == gen and banner then banner:Hide() placeCounter() end end)
 	showCount()
 	placeCounter()

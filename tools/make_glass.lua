@@ -1,0 +1,51 @@
+-- Draws the still glass textures of the window (Media/glass/*.tga). Run once, from the addon's folder:
+--   lua5.1 tools/make_glass.lua .
+-- White with alpha, 64 x 64, corner radius 16: Glass/Theme.lua cuts them in nine and tints them.
+local root = arg[1] or "."
+local N, R, SS = 64, 16, 4
+
+local function inside(x, y, inset) -- a point in the rounded square, inset from its edge
+	local lo, hi, r = inset, N - inset, R - inset
+	if x < lo or x > hi or y < lo or y > hi then return false end
+	local cx = x < lo + r and lo + r or (x > hi - r and hi - r or x)
+	local cy = y < lo + r and lo + r or (y > hi - r and hi - r or y)
+	return (x - cx) ^ 2 + (y - cy) ^ 2 <= r * r
+end
+
+local function cover(px, py, test)
+	local n = 0
+	for i = 0, SS - 1 do
+		for j = 0, SS - 1 do
+			if test(px + (i + 0.5) / SS, py + (j + 0.5) / SS) then n = n + 1 end
+		end
+	end
+	return n / (SS * SS)
+end
+
+local function write(name, alpha)
+	local f = assert(io.open(root .. "/Media/glass/" .. name .. ".tga", "wb"))
+	-- uncompressed 32-bit, top-left origin
+	f:write(string.char(0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, N % 256, math.floor(N / 256), N % 256, math.floor(N / 256), 32, 0x28))
+	for y = 0, N - 1 do
+		local row = {}
+		for x = 0, N - 1 do
+			row[#row + 1] = string.char(255, 255, 255, math.floor(alpha(x, y) * 255 + 0.5))
+		end
+		f:write(table.concat(row))
+	end
+	f:close()
+end
+
+-- the shape
+write("fill", function(x, y) return cover(x, y, function(a, b) return inside(a, b, 0) end) end)
+-- the bright rim: strongest along the top, faint at the bottom, as light falling on an edge
+write("rim", function(x, y)
+	local ring = cover(x, y, function(a, b) return inside(a, b, 0) and not inside(a, b, 1.5) end)
+	local t = y / (N - 1)
+	return ring * (1 - 0.72 * math.min(1, t * 1.6))
+end)
+-- the sheen: light in the top of the glass, gone half way down
+write("sheen", function(x, y)
+	local t = y / (N - 1)
+	return cover(x, y, function(a, b) return inside(a, b, 0) end) * (1 - t) ^ 2
+end)
