@@ -1,6 +1,6 @@
 -- Runs the window in a small mock client (tools/mock.lua): the Ride list, a ride from request to rating, the Drive tab with a crew and a
 -- queue, the Map tab, Settings, and what combat allows. usage: lua5.1 tools/test_glass.lua [addonDir] [tocName]
-local dir, toc = arg[1] or ".", arg[2] or "Wyft.toc"
+local dir, toc = arg[1] or ".", arg[2] or "WyftLight.toc"
 local failed = 0
 local function ok(name, good, got)
 	if not good then failed = failed + 1 end
@@ -11,13 +11,13 @@ local function eq(name, got, want) ok(name, got == want, tostring(got) .. ", wan
 local M, W, UI, ui
 -- a fresh client; class: the player's; locale: the client's language
 local function start(class, locale, saved)
-	for _, k in ipairs({ "WuberFrame", "WuberDriveButton", "WyftDB", "WuberDB" }) do rawset(_G, k, nil) end
+	for _, k in ipairs({ "WuberFrame", "WuberDriveButton", "WyftLightDB", "WuberDB" }) do rawset(_G, k, nil) end
 	M = dofile(dir .. "/tools/mock.lua")
 	M.me.class = class
 	if locale then GetLocale = function() return locale end end
-	WyftDB = saved
+	WyftLightDB = saved
 	W = M.load(dir, toc)
-	M.fire("ADDON_LOADED", "Wyft") M.fire("PLAYER_LOGIN") M.fire("PLAYER_ENTERING_WORLD", true, false)
+	M.fire("ADDON_LOADED", "WyftLight") M.fire("PLAYER_LOGIN") M.fire("PLAYER_ENTERING_WORLD", true, false)
 	M.run(5)
 	UI, ui = W.UI, W.Mod("Glass.State").ui
 end
@@ -92,7 +92,7 @@ UI.DangerOf = function(d) if d and d.name == "Risky" then return 2, 120 end retu
 eq("slash: /wyft opens the window", (SlashCmdList.WYFT("") or UI.IsShown()), true)
 SlashCmdList.WYFT("")
 eq("slash: and closes it", UI.IsShown(), false)
-ok("keys: the names of both bindings are set", BINDING_NAME_WUBER_TOGGLE and _G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] and BINDING_HEADER_WUBER == "Wyft")
+ok("keys: the names of both bindings are set", BINDING_NAME_WUBER_TOGGLE and _G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] and BINDING_HEADER_WUBER == "Wyft Light")
 UI.Toggle(true) redraw()
 eq("list: cheapest free Warlock first, busy last", names(), "Gratis, Cheap, Risky, Dear, Busy")
 local r = rows()
@@ -306,13 +306,13 @@ clean("crew offer")
 -- Saved data, and the other languages
 ---------------------------------------------------------------------------
 
-local saved = WyftDB
+local saved = WyftLightDB
 saved.trips = saved.trips or {}
 saved.theme, saved.fx, saved.eatsOff = "frost", "light", true
 saved.trips[#saved.trips + 1] = { dest = "Ratchet", price = 5000, at = 1 }
 local trips = #saved.trips
 start("WARLOCK", nil, saved)
-ok("saved: trips and old choices stay as they were", #WyftDB.trips == trips and WyftDB.theme == "frost" and WyftDB.fx == "light" and WyftDB.eatsOff == true)
+ok("saved: trips and old choices stay as they were", #WyftLightDB.trips == trips and WyftLightDB.theme == "frost" and WyftLightDB.fx == "light" and WyftLightDB.eatsOff == true)
 for _, l in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
 	start("WARLOCK", l)
 	driver("Cheap", 5000, "Ratchet") driver("Gratis", 0, "Booty Bay")

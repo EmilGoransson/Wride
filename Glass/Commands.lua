@@ -81,7 +81,7 @@ local function mem()
 	local kb
 	if type(UpdateAddOnMemoryUsage) == "function" and type(GetAddOnMemoryUsage) == "function" then
 		pcall(UpdateAddOnMemoryUsage)
-		kb = num(S.call(GetAddOnMemoryUsage, "Wyft"))
+		kb = num(S.call(GetAddOnMemoryUsage, "WyftLight"))
 	end
 	if not kb then say(W.L["Memory usage isn't available right now."])
 	elseif kb >= 1024 then say(W.Lf("Wyft memory: %.2f MB (%d KB).", kb / 1024, math.floor(kb + 0.5)))
@@ -165,7 +165,7 @@ if not W.GamepadUI() then
 	SLASH_WYFT1 = "/wyft"
 	SLASH_WYFT2 = "/ride"
 end
-BINDING_HEADER_WUBER = "Wyft"
+BINDING_HEADER_WUBER = "Wyft Light"
 W.LWords(function() -- (the game reads these two globals: set again when the language changes)
 	BINDING_NAME_WUBER_TOGGLE = W.L["Open or close Wyft"]
 	_G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = W.L["Key for the big button"]

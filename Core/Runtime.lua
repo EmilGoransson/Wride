@@ -809,7 +809,7 @@ local function ownLine()
 		local path, n = line:match("([%w_/\\%.%-]+%.lua)[\"%]]*:(%d+)")
 		local file, pos = nil, 1
 		while path do
-			local s, e = path:find("Wyft[/\\]", pos)
+			local s, e = path:find("WyftLight[/\\]", pos)
 			if not s then break end
 			if s == 1 or path:sub(s - 1, s - 1):find("[/\\]") then file = path:sub(e + 1) end
 			pos = e + 1

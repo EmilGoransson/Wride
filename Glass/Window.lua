@@ -358,7 +358,7 @@ local function buildMini()
 			placeMini()
 		end
 	end)
-	T.Tip(b, "Wyft", function()
+	T.Tip(b, "Wyft Light", function()
 		local open = 0
 		for _, d in ipairs(UI.Drivers()) do if d.state == "open" then open = open + 1 end end
 		return W.Plural(open, "%d driver open now", "%d drivers open now")

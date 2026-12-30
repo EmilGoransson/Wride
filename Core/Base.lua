@@ -1064,8 +1064,8 @@ local function quietPopups(db)
 	db.popupsOff = true
 end
 function W.InitDB()
-	if type(WyftDB) ~= "table" then WyftDB = {} end
-	local db = WyftDB
+	if type(WyftLightDB) ~= "table" then WyftLightDB = {} end
+	local db = WyftLightDB
 	local had = next(db) ~= nil -- saved data from before this load
 	quietPopups(db)
 	fill(db, W.DEFAULTS)

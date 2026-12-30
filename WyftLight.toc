@@ -1,12 +1,11 @@
 ## Interface: 16001
-## Title: Wyft
-## Notes: A fork of Wuber with no paid or privileged ranking. Call a summon like a ride: see which Warlocks are online, where they are and their price, and request one with a click. Warlocks can drive too.
-## Author: tidewarden (Wyft), based on Wuber by Anita Lift
+## Title: Wyft Light
+## Notes: A small, glass-style fork of Wyft. Call a summon like a ride: see which Warlocks are online, where they are and their price, and request one with a click. Warlocks can drive too.
+## Author: EmilGoransson, based on Wyft by tidewarden and Wuber by Anita Lift
 ## X-License: GPL-3.0-only
-## Version: 1.0.6
-## X-Curse-Project-ID: 1917434
-## IconTexture: Interface\AddOns\Wyft\Media\icon
-## SavedVariables: WyftDB
+## Version: 1.0.0
+## IconTexture: Interface\AddOns\WyftLight\Media\icon
+## SavedVariables: WyftLightDB
 ## OptionalDeps: OpenMap, Wuber
 ## Category: Transportation
 ## X-Category: Transportation

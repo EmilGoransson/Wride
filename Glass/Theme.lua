@@ -8,7 +8,7 @@ W.Module("Glass.Theme")
 local T = {}
 W.Theme = T
 
-local MEDIA = "Interface\\AddOns\\Wyft\\Media\\"
+local MEDIA = "Interface\\AddOns\\WyftLight\\Media\\"
 T.MEDIA = MEDIA
 T.SIZE = { caption = 11, sub = 12, body = 14, heading = 17, display = 24 }
 T.C = {
