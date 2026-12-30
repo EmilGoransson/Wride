@@ -72,5 +72,41 @@ for r = 1, 40 do
 end
 if dearer > 0 then failed = failed + 1 end
 print((dearer == 0 and "ok   " or "FAIL ") .. "close fares: " .. dearer .. " of 40 riders offered a dearer driver")
+-- cheapest free first: nothing but being free beats price (screen list, every order, one-tap booking)
+do
+	W.drivers = {}
+	local function put(name, price, extra)
+		local d = driver(name, price) d.lastHeard = time and time() or os.time() d.raw = nil
+		for k, v in pairs(extra or {}) do d[k] = v end
+		W.drivers[d.key] = d
+		return d
+	end
+	put("Told Cheap", 10000, { told = true })
+	put("Lowered Lock", 11000, { orderPrice = 90000 })
+	put("Refused Lock", 12000)
+	put("Plain Lock", 13000)
+	put("Fav Lock", 14000)
+	put("Hour Lock", 15000, { wuberHour = true })
+	put("Queued Lock", 100, { ahead = 1 })
+	put("Busy Lock", 100, { state = "busy" })
+	local letDown, isFav = W.LetDown, W.IsFav
+	W.LetDown = function(k) return k == W.Key("Refused Lock") end
+	W.IsFav = function(k) return k == W.Key("Fav Lock") end
+	local want = "Told Cheap, Lowered Lock, Plain Lock, Fav Lock, Hour Lock, Refused Lock"
+	local function check(label, list)
+		local got = {}
+		for i = 1, 6 do got[i] = list[i] and list[i].name or "-" end
+		got = table.concat(got, ", ")
+		if got ~= want then failed = failed + 1 end
+		print((got == want and "ok   " or "FAIL ") .. "cheapest " .. label .. ": " .. got)
+	end
+	for _, order in ipairs({ "price", "ready", "best", "offer" }) do check(order, W.DriverList.Sorted(order)) end
+	check("beacons", W.DriversSorted())
+	if W.UI and W.UI.Drivers then check("screen", W.UI.Drivers()) else failed = failed + 1 print("FAIL screen list not loaded") end
+	-- booking asks a favourite first, and never asks a driver only named by others, so the next cheapest comes first
+	want = "Fav Lock, Lowered Lock, Plain Lock, Hour Lock, Refused Lock, Queued Lock"
+	check("booking", W.DriverList.OpenFor("Ratchet"))
+	W.LetDown, W.IsFav = letDown, isFav
+end
 if W.lastError then print("lastError: " .. tostring(W.lastError)) end
 os.exit((failed == 0 and #problems == 0) and 0 or 1)

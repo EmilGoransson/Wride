@@ -1211,13 +1211,31 @@ end
 -- own word first, one who let this player down (W.LetDown) after the others, then W.VigStanding: as W.DriverList's "best",
 -- so whoever is named or picked by this is whom a booking asks first.
 function W.PickBefore(a, b)
-	local own = W.OwnWordFirst(a, b)
-	if own ~= nil then return own end
-	local da, db = W.LetDown(a.key), W.LetDown(b.key)
-	if da ~= db then return db end
-	local va, vb = W.HourStanding(a), W.HourStanding(b)
-	if va ~= vb then return va < vb end
+	local sa, sb = W.FreeStanding(a), W.FreeStanding(b)
+	if sa ~= sb then return sa < sb end
+	local da, db = W.LetDown(a.key), W.LetDown(b.key) -- (no answer or a refusal: after the others)
+	if da ~= db then return not da end
+	local pa, pb = a.price or 0, b.price or 0
+	if pa ~= pb then return pa < pb end
 	return nil
+end
+
+-- 0 open and free to take you now, 1 open with riders waiting or no seat, 2 busy, 3 paused
+function W.FreeStanding(d)
+	if d.state == "open" then
+		local DL = W.DriverList
+		return (DL and not DL.FreeOnly(d.raw or d)) and 1 or 0
+	end
+	return d.state == "busy" and 2 or 3
+end
+
+-- The one order of every list and booking: free first, who let this player down after the others, then the cheapest.
+function W.CheaperBefore(a, b)
+	local first = W.PickBefore(a, b)
+	if first ~= nil then return first end
+	local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
+	if ta ~= tb then return ta < tb end
+	return tostring(a.key) < tostring(b.key)
 end
 
 -- Whether a's fare is the one to name, not b's (both open): W.PickBefore, then the lower price as the order has it
@@ -1283,18 +1301,7 @@ function W.DriversSorted()
 			list[#list + 1] = d
 		end
 	end
-	table.sort(list, function(a, b)
-		if (a.told == true) ~= (b.told == true) then return b.told == true end
-		local woa, wob = (a.wuberHour == true and a.state == "open"), (b.wuberHour == true and b.state == "open")
-		if woa ~= wob then return woa end
-		local pa, pb = orderPrice(a), orderPrice(b)
-		if pa ~= pb then return pa < pb end
-		local wa, wb = a.wuberHour == true, b.wuberHour == true
-		if wa ~= wb then return wa end
-		local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
-		if ta ~= tb then return ta < tb end
-		return tostring(a.key) < tostring(b.key)
-	end)
+	table.sort(list, W.CheaperBefore)
 	return list
 end
 

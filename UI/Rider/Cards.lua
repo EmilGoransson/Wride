@@ -4,7 +4,7 @@
 --   the driver's picture at the left (c.avatar: their own badge c.mark, else their initial on a violet-soft disc), the
 --   name (c.title) with the Founder badge after it (c.royal.chip, thin gold outline), the second line (c.sub:
 --   "To Undercity · No clickers needed", then the state words "Busy · 3 waiting", "Group full", "Usually about 45 sec";
---   it wraps, the row grows), and at the right the PvP shield when hot, the price in gold (c.price), the heart
+--   it wraps, the row grows), and at the right the price in gold (c.price), the heart
 --   (c.heart) and a chevron (c.chevron); the price and the heart stand on the name's line when the name leaves room. A name whose longest word is too wide for the price's column: the price and the heart go under the words (c.priceBox). No crown, badge or Pioneer emblem after the name: their words are in the
 --   row's tooltip. (2.6.0 look) A driver with a verified rank has their title medal (c.medal, FX.TitleEmblem, 18 px,
 --   the founder's crest for a founder) right after the name, before the Founder and rank badges (the grey rank chip
@@ -342,7 +342,7 @@ local function buildCard(parent)
 	initialColour()
 	if type(T.OnTheme) == "function" then T.OnTheme(av.initial, initialColour) end
 	local c = group:Row({ avatar = av, right = "price", value = "", onClick = function() end, tip = false })
-	-- the right end: [shield] price, heart, chevron (the row's own holder, widened by fillCard)
+	-- the right end: price, heart, chevron (the row's own holder, widened by fillCard)
 	local holder = c.rightFrame
 	c.price = c.value
 	if c.valueRaw then c.price.SetText = c.valueRaw end -- (cardMarks owns rightW/rightFrame; T.RefreshOne must not clobber them via Row:SetValue)
@@ -457,7 +457,7 @@ local function cardMarks(c, d)
 	local medal = (c.medal and c.medalUp == true) and c.medal or nil
 	local glow = (c.glow and c.glow:IsShown()) and c.glow or nil -- (2.9.0) the GLOW UP badge, after the medal
 	local mw = (medal and ROWK.medal + ROWK.gap or 0) + (glow and ROWK.medal + ROWK.gap or 0)
-	local block = c.blockW or 0 -- [shield] price, heart
+	local block = c.blockW or 0 -- price, heart
 	-- (the game's own width of the name, in the client's font: Inter's table is too narrow for non-English and stretched widths)
 	local tw = math.ceil((N(T.MeasureText(c.titleText, T.ROW.title, "bold")) or 0) * 1.04)
 	local fitPx = c.title and c.title.wuberPx or T.ROW.title
@@ -472,7 +472,7 @@ local function cardMarks(c, d)
 	local whw = whchip and (N(whchip:GetWidth()) or 76) + ROWK.gap or 0
 	local function roomFor(rightW) return math.max(40, c.group.width - c.textX - (rightW + T.ROW.gap) - T.ROW.pad) end
 	local roomA = roomFor(ROWK.chev)
-	local onLine = tw + mw + ROWK.lead + block <= roomA -- (the medal stays with the name)
+	local onLine = tw + ROWK.lead + block <= roomA -- (the badges go under the words when they do not fit beside it)
 	-- (#236) the name's longest word is one piece (the row wraps at spaces only): when the price's column would leave it
 	-- less room than it needs, the price and the heart go under the words (the row grows) and the name gets the row
 	local colRoom = roomFor(block + ROWK.gap + ROWK.chev)
@@ -489,7 +489,8 @@ local function cardMarks(c, d)
 			longW = math.max(longW, ww)
 		end
 	end
-	local stack = not onLine and math.ceil(longW * 1.07) > colRoom
+	-- (a wide price block, e.g. with "Danger", goes under the words too: beside them it leaves a thin, very tall column)
+	local stack = not onLine and (math.ceil(longW * 1.07) > colRoom or colRoom < roomA * 0.65)
 	c.priceOnLine = onLine
 	c.priceStacked = stack
 	c.rightW = (onLine or stack) and ROWK.chev or (block + ROWK.gap + ROWK.chev)
@@ -559,6 +560,7 @@ local function cardMarks(c, d)
 	if medalBelow and glow then items[#items + 1] = glow end
 	if rchipBelow then items[#items + 1] = rchip end
 	if whBelow then items[#items + 1] = whchip end
+	if (c.dangerLevel or 0) >= 1 and c.shield then items[#items + 1] = c.shield end
 	if pbox then items[#items + 1] = pbox end
 	if #items >= 2 then
 		local box = c.belowBox
@@ -678,8 +680,6 @@ local function shieldChip(c, level)
 	local tone = level >= 2 and "red" or "amber"
 	c.shield.icon:SetVertexColor(T.RGB(tone))
 	c.shield.word:SetTextColor(T.RGB(tone))
-	c.shield:ClearAllPoints()
-	c.shield:SetPoint("RIGHT", c.price, "LEFT", -6, 0)
 	c.shield:Show()
 end
 
@@ -745,6 +745,13 @@ local function fillCard(c, d, glow, hold)
 	-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "Usually about 45 sec"
 	local usual = not state and usualSummon(d)
 	if usual then state = W.Lf("Usually %s", usual) end
+	-- not free to take you now: said in red, since it is why the row stands below a dearer one
+	local standing = W.FreeStanding(d.raw or d)
+	if standing > 0 then
+		local busy = (not usual) and state or nil
+		if standing == 1 then busy = W.L["Busy"] .. (busy and (" · " .. busy) or "") end
+		state = "|cffff4040" .. (busy or W.L["Busy"]) .. "|r"
+	end
 	c.stateText = state
 	-- "To Undercity · No helpers"; who casts, when it isn't the driver
 	-- (driver list) the driver's note follows the place (the row wraps and grows, nothing is cut); a driver not heard for
@@ -782,7 +789,7 @@ local function fillCard(c, d, glow, hold)
 	c.glowLevel = glow or 0 -- (kept for callers: nothing glows)
 	c.dangerLevel, c.dangerSecs = UI.DangerOf(d)
 	shieldChip(c, c.dangerLevel)
-	c.blockW = pw + ROWK.price + ROWK.heart + (c.dangerLevel >= 1 and c.shieldW + ROWK.shield or 0)
+	c.blockW = pw + ROWK.price + ROWK.heart
 	rankLook(c, d.rank)
 	medalLook(c, d)
 	glowLook(c, d)

@@ -261,23 +261,8 @@ end
 UI.Prominence = prominence
 
 local function sortDrivers(list)
-	-- (2.9.15) d.letDown also: known from others alone and not asked yet whether a whisper gets there
 	for _, d in ipairs(list) do d.letDown, d.orderPrice = W.LetDown(d.key) or d.raw.told == true and W.Unchecked(d.key), W.OrderPrice(d) end
-	table.sort(list, function(a, b)
-		-- (2.9.6) known only from others' tables: below every open driver heard first-hand
-		if (a.raw.told == true) ~= (b.raw.told == true) then return W.RowStanding(a) < W.RowStanding(b) end
-		local oa, ob = STATE_ORDER[a.state] or 3, STATE_ORDER[b.state] or 3
-		if oa ~= ob then return oa < ob end
-		-- (2.9.6) who let this player down (no answer, a refusal) after the others in the same state
-		if a.letDown ~= b.letDown then return b.letDown == true end
-		if (a.wuberHour == true) ~= (b.wuberHour == true) then return a.wuberHour == true end
-		if a.orderPrice ~= b.orderPrice then return a.orderPrice < b.orderPrice end -- (2.9.6: a lowered price settles first)
-		-- the creator first among drivers of the same price
-		if a.creator ~= b.creator then return a.creator == true end
-		local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
-		if ta ~= tb then return ta < tb end
-		return a.key < b.key
-	end)
+	table.sort(list, W.CheaperBefore)
 	return list
 end
 

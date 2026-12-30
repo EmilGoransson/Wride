@@ -124,90 +124,7 @@ function DL.FreeOnly(d)
 	return true
 end
 
-local function readyRank(d)
-	if d.state == "open" then return 0 end
-	if d.state == "busy" then return 1 end
-	return 2
-end
-
--- driver table -> has the mark, where it puts them in "best" (W.VigStanding), let this player down (W.LetDown), the price
--- "ready" and "best" compare: looked up once for each sort (DL.Sorted), not at every comparison
-local stand, down, cost = {}, {}, {} -- who is in WYFT HOUR, who let this player down, the compared price
-local even = {} -- (2.9.8, "offer" only) driver table -> counts as the cheapest while asking more: no mark goes before the others' turn
-
--- (2.9.6) A driver known only from others' tables stands below every open one heard first-hand, in both orders (W.RowStanding).
-local function apart(a, b)
-	if (a.told == true) == (b.told == true) then return nil end
-	return W.RowStanding(a) < W.RowStanding(b)
-end
-
--- The price as "best" compares it (2.9.6; W.OrderPrice: a lowered one settles first). The price is the one thing a driver is held to: it is what the player pays. A
--- complete crew, a quick usual summon and many summons are shown on the row and decide nothing here; the riders a driver has
--- ahead or waiting do: each makes them 15 % dearer (at most 2 ahead, 4 waiting).
-local function steps(d)
-	local ahead, queue = waiting(d)
-	return W.OrderPrice(d) * (100 + 15 * math.min(2, ahead) + 15 * math.min(4, queue))
-end
-
--- (2.9.8) Who is OFFERED at a place: fares close to the cheapest count as the same fare, so those drivers share the riders evenly
--- (W.TieRank: one rider always has the same one first). Until 2.9.7 a copper less took every rider of the place.
--- Close: at most CLOSE_FARE above the cheapest, and at most half as much again, where the cheapest counts as the next full step
--- (10 silver below 1 gold, 25 silver from there on; an exact step is itself): 1g 98s counts as 2g, so 3g is still close. A few
--- copper less by one driver then push nobody out; a real cut does. (CLOSE_FARE 0: off, for tests where every copper counts.)
-DL.CLOSE_FARE = 0
-local function closeTo(low, price)
-	if DL.CLOSE_FARE <= 0 then return false end
-	local step = low < 10000 and 1000 or 2500
-	local from = math.ceil(low / step) * step
-	return price - from <= DL.CLOSE_FARE and price * 2 <= from * 3
-end
--- Worked out once for a sort, from the cheapest of those bestBefore compares by price (an open driver of the same standing: a
--- driver only named by others, one who let this player down, a VIG or WUBER HOUR never sets the fare for the rest). Only a
--- driver free now (DL.FreeOnly) comes in; whoever has riders ahead or waiting keeps the cost steps gives, so stays behind them.
-local function shareCloseFares(list)
-	local low, group = {}, {}
-	for _, d in ipairs(list) do
-		if d.state == "open" then
-			local g = (stand[d] or 0) + (d.wuberHour == true and 8 or 0) + (d.told == true and 16 or 0) + (down[d] and 32 or 0)
-				+ (W.IsFav and W.IsFav(d.key) and 64 or 0)
-			local p = W.OrderPrice(d)
-			group[d] = g
-			if not low[g] or p < low[g] then low[g] = p end
-		end
-	end
-	for d, g in pairs(group) do
-		local p = W.OrderPrice(d)
-		if p > low[g] and DL.FreeOnly(d) and closeTo(low[g], p) then cost[d], even[d] = low[g] * 100, true end
-	end
-end
-
--- Two drivers alike: a VIG, then the founder as everywhere, then this player's own steady number (W.TieRank).
-local function tieBefore(a, b)
-	local ta, tb = W.TieRank(a.key), W.TieRank(b.key)
-	if ta ~= tb then return ta < tb end
-	return tostring(a.key) < tostring(b.key)
-end
-
--- "Best" (2.6.0, 2.9.6): ready now (open, then busy, then paused), who let this player down after the others, then
--- (2.9.8) a VIG who is free, also a dearer one (W.VigStanding: not above the rider's own price limit, and WUBER HOUR's drivers
--- before one above the hour's price), then the lowest price as steps gives it, then tieBefore. It is what a booking asks by itself.
-local function bestBefore(a, b)
-	local own = apart(a, b)
-	if own ~= nil then return own end
-	local ra, rb = readyRank(a), readyRank(b)
-	if ra ~= rb then return ra < rb end
-	if down[a] ~= down[b] then return down[b] == true end
-	if stand[a] ~= stand[b] then return stand[a] < stand[b] end
-	local wa, wb = a.wuberHour == true, b.wuberHour == true
-	if wa ~= wb then return wa end
-	if cost[a] ~= cost[b] then return cost[a] < cost[b] end
-	return tieBefore(a, b)
-end
-
--- The drivers in the order asked: "price" (W.DriversSorted as it is), "ready" (open, then busy by
--- queue, then paused, who let this player down after the others of the same state; a VIG, price, then tieBefore), "best" (above)
--- or "offer" (2.9.8: "best" with close fares as one, shareCloseFares: whom Wuber offers at ONE place; the lists stay cheapest first).
--- filter: nil, a function(d) -> boolean, or { free = true, match = function(d) }. Returns a new list of the driver tables (read only).
+-- Every order name gives the same list: free drivers first, the cheapest first (W.CheaperBefore).
 function DL.Sorted(order, filter)
 	local list = W.DriversSorted()
 	local fn
@@ -230,40 +147,11 @@ function DL.Sorted(order, filter)
 		end
 		list = kept
 	end
-	local best = order == "best" or order == "offer"
-	if order == "ready" or best then
-		stand, down, cost, even = {}, {}, {}, {}
-		for _, d in ipairs(list) do
-			if best then stand[d] = W.HourStanding(d) end
-			if W.LetDown(d.key) or W.Unchecked(d.key) then down[d] = true end -- (2.9.14: or not known yet whether a whisper gets there)
-			cost[d] = best and steps(d) or W.OrderPrice(d)
-		end
-		if order == "offer" then shareCloseFares(list) end
-	end
-	if order == "ready" then
-		table.sort(list, function(a, b)
-			local own = apart(a, b)
-			if own ~= nil then return own end
-			local ra, rb = readyRank(a), readyRank(b)
-			if ra ~= rb then return ra < rb end
-			if down[a] ~= down[b] then return down[b] == true end
-			local wa, wb = a.wuberHour == true, b.wuberHour == true
-			if wa ~= wb then return wa end
-			local aheadA, queueA = waiting(a)
-			local aheadB, queueB = waiting(b)
-			if ra == 0 and aheadA ~= aheadB then return aheadA < aheadB end
-			if ra == 1 and queueA ~= queueB then return queueA < queueB end
-			if cost[a] ~= cost[b] then return cost[a] < cost[b] end
-			return tieBefore(a, b)
-		end)
-	elseif best then
-		table.sort(list, bestBefore)
-	end
+	table.sort(list, W.CheaperBefore)
 	return list
 end
 
--- Open drivers for `place` at or under `maxCopper` (optional; by the present price), favourites first (`W.IsFav`), then "offer"; last of all, whoever
--- it is, who let this player down (W.LetDown: no answer, a refusal), so a booking asks the others first.
+-- Open drivers for `place` at or under `maxCopper` (optional; by the present price), free ones first, then favourites, then the cheapest.
 -- Excludes self, hidden drivers (`W.DriversSorted` already drops them), and drivers when the rider is in another group.
 -- busyToo: busy drivers stay in (a booking already under way: a busy driver takes new riders into her line).
 function DL.OpenFor(place, maxCopper, busyToo)
@@ -281,19 +169,17 @@ function DL.OpenFor(place, maxCopper, busyToo)
 		if cap and (num(d.price) or 0) > cap then return false end
 		return true
 	end)
-	local favs, rest, last = {}, {}, {}
-	for _, d in ipairs(list) do
-		if down[d] then
-			last[#last + 1] = d
-		elseif W.IsFav and W.IsFav(d.key) then
-			favs[#favs + 1] = d
-		else
-			rest[#rest + 1] = d
-		end
-	end
-	for _, d in ipairs(rest) do favs[#favs + 1] = d end
-	for _, d in ipairs(last) do favs[#favs + 1] = d end
-	return favs
+	-- a booking asks the rider's own favourites first, among drivers who are as free and have not let them down
+	table.sort(list, function(a, b)
+		local sa, sb = W.FreeStanding(a), W.FreeStanding(b)
+		if sa ~= sb then return sa < sb end
+		local da, db = W.LetDown(a.key), W.LetDown(b.key)
+		if da ~= db then return not da end
+		local fa, fb = W.IsFav and W.IsFav(a.key) or false, W.IsFav and W.IsFav(b.key) or false
+		if fa ~= fb then return fa end
+		return W.CheaperBefore(a, b)
+	end)
+	return list
 end
 
 -- (2.7.0) Open drivers at or near one flight master (a W.TAXI.nodes id): the lookup of the flight map page. Reads only,
