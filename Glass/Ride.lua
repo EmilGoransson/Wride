@@ -119,11 +119,11 @@ function Mod.Tip(owner, d, lines)
 end
 local function rowTip(row) if row.driver then Mod.Tip(row, row.driver) end end
 
--- low: the Map tab's row, with room for the Cheapest mark beside the name
+-- low: the Map tab's row, with room for the Cheapest mark beside the name; wide: its width, if not the page's
 local STATE = 92 -- the most room of a tag's words
-local function newRow(body, low)
-	local r = G.Box(body, INNER, low and LOW or ROW)
-	r.low = low
+local function newRow(body, low, wide)
+	local r = G.Box(body, wide or INNER, low and LOW or ROW)
+	r.low, r.wide = low, wide or INNER
 	r.name = T.Text(r, "body", "text", "LEFT", "medium")
 	r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -10)
 	T.Fit(r.name, 170)
@@ -179,7 +179,7 @@ local function lay(r, right, danger, state, colour, cheapest, place)
 	local wide = mark and widthOf(mark == r.tag and r.state or r.cheap.text, STATE) + 14 or 0
 	if mark then mark:SetWidth(wide) end
 
-	local room = INNER - right - widthOf(r.price, 66) - 8 - 12
+	local room = r.wide - right - widthOf(r.price, 66) - 8 - 12
 	T.Fit(r.name, room)
 	local named = widthOf(r.name, room)
 	local under = mark ~= nil and named + 8 + wide > room
@@ -206,7 +206,7 @@ local function lay(r, right, danger, state, colour, cheapest, place)
 	r.place:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x, low + 1)
 	local left = 12 + room - x
 	if place and left < 60 then -- (a full lower line: the price makes way for it)
-		left = INNER - right - x
+		left = r.wide - right - x
 		r.price:SetPoint("RIGHT", r, "RIGHT", -right, 9)
 	end
 	T.Fit(r.place, math.max(20, left))

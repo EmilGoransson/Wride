@@ -227,13 +227,12 @@ local function nine(frame, file, corner, layer, sub)
 	return s
 end
 
--- T.Surface(frame, colour, alpha, corner, plain, over): the fill with its rim; plain: no rim; over: a frame of the same size that has
--- the rim. corner: at most half the height.
-function T.Surface(frame, colour, alpha, corner, plain, over)
+-- T.Surface(frame, colour, alpha, corner, plain): the fill with its rim; plain: no rim. corner: at most half the height.
+function T.Surface(frame, colour, alpha, corner, plain)
 	local s = { fill = nine(frame, "fill", corner, "BACKGROUND", 0) }
 	s.fill:SetColor(colour, alpha)
 	if not plain then
-		s.rim = nine(over or frame, "rim", corner, "BORDER", 1)
+		s.rim = nine(frame, "rim", corner, "BORDER", 1)
 		s.rim:SetColor("white", 0.22)
 	end
 	function s.SetColor(_, c, a) s.fill:SetColor(c, a) end
@@ -251,8 +250,8 @@ function T.GlassShare()
 	local g = W.Num(W.db and W.db.glass) or 20
 	return math.max(0, math.min(60, g)) / 100
 end
-function T.Glass(frame, corner, over)
-	local s = T.Surface(frame, "glass", 1 - T.GlassShare(), corner or 16, nil, over)
+function T.Glass(frame, corner)
+	local s = T.Surface(frame, "glass", 1 - T.GlassShare(), corner or 16)
 	s.sheen = nine(frame, "sheen", corner or 16, "BACKGROUND", 1)
 	s.sheen:SetColor("white", 0.13)
 	s.rim:SetColor("white", 0.42)

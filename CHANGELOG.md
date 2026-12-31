@@ -12,7 +12,7 @@ Each version's part of this file becomes the text of its release on GitHub.
 - After "Not now" on that notice, a banner at the bottom of the window says the other addon is still on, with a button to turn it off. "Don't show again" ends both for the addons that are on
 
 **Changed**
-- The map is larger: it reaches the window's edges, and both continents have the same scale. An opened zone has the larger room too
+- The map is larger, with the same narrow room round it as over the tabs, and both continents have the same scale. An opened zone has the larger room too
 - Click a single Warlock's pin and their row shows on the map, which keeps its size. The row moves to the top when it would cover the pin or your own dot
 - "Pick a driver" is gone. When there is nobody to show, or you have a ride under way, a small label on the map says so
 

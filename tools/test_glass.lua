@@ -642,7 +642,7 @@ local function near(name, f, x, y)
 	ok(name, math.abs(fx - x) < 0.6 and math.abs(fy - y) < 0.6, ("%.1f %.1f, want %.1f %.1f"):format(fx, fy, x, y))
 end
 local function tiles() local n = 0 for _, t in ipairs(mapPage().tiles) do if t:IsVisible() then n = n + 1 end end return n end
-local WIDE, TALL, CORNER = 378, 443, 19 -- the map's size, and the radius of its lower corners: 1 inside the window's 380 x 500 and 20
+local WIDE, TALL, CORNER = 352, 430, 12 -- the map's size, and the radius of its corners
 -- the plain sea that shows: { x0, y0, x1, y1 on the panel, its opacity at the top and at the bottom, t }
 local function seas()
 	local out, m = {}, mapPage()
@@ -663,11 +663,11 @@ local function seaAt(x, y, list)
 	end
 	return a
 end
--- both continents at one scale, out to the window's edges, with every place in sight and none of the art's black edge
+-- both continents at one scale, over the whole panel, with every place in sight and none of the art's black edge
 local function equalBoxes(name)
 	local m = mapPage()
 	local a, b = m.panes[1], m.panes[2]
-	ok(name .. ": ... side by side, out to the window's rim", a.x == 0 and b.x == a.x + a.w and b.x + b.w == WIDE and m.map:GetLeft() == WuberFrame:GetLeft() + 1 and m.map:GetRight() == WuberFrame:GetRight() - 1)
+	ok(name .. ": ... side by side, over the whole panel", a.x == 0 and b.x == a.x + a.w and b.x + b.w == WIDE and m.map:GetLeft() == WuberFrame:GetLeft() + 14 and m.map:GetRight() == WuberFrame:GetRight() - 14)
 	local uneven
 	for _, p in ipairs({ a, b }) do
 		if p.room[1] ~= p.x or p.room[3] ~= p.w or p.room[2] ~= 24 or p.room[2] + p.room[4] ~= m.map:GetHeight() then uneven = "room" end
@@ -959,7 +959,7 @@ local function glowWrong(p, id)
 		area = area + (x1 - x0) * (y1 - y0) / 3
 		if x0 < p.x - 0.01 or x1 > p.x + p.w + 0.01 or y0 < p.y - 0.01 or y1 > p.y + p.h + 0.01 then return "outside the pane" end
 		local low = ph / s - (y0 + y1) / 2
-		local inset = low < CORNER and mapPage().map:GetHeight() == TALL and CORNER - math.sqrt(CORNER ^ 2 - (CORNER - low) ^ 2) or 0
+		local inset = low < CORNER and CORNER - math.sqrt(CORNER ^ 2 - (CORNER - low) ^ 2) or 0
 		if x0 < inset - 0.01 or x1 > WIDE - inset + 0.01 then return "outside the round corner" end
 		for i, q in ipairs({ { x0, y0 }, { x1, y1 } }) do
 			local u, v = p.u0 + (q[1] - p.x) / p.w * (p.u1 - p.u0), p.v0 + (q[2] - p.y) / p.h * (p.v1 - p.v0)
@@ -1048,10 +1048,10 @@ do -- a zone down in the panel's round corner
 	start("MAGE")
 	M.maps[9002] = { "Rim isle", 3, 1414, 1, 16000, 1000, -6000, -11700 }
 	openMap() f = mapPage()
-	pointAt(onScreen(20, f.map:GetHeight() - 20))
+	pointAt(onScreen(20, f.panes[1].y + f.panes[1].h - 5))
 	eq("hover: a zone in the round corner", tipText(), "Rim isle")
 	eq("hover: ... glows within it", glowWrong(f.panes[1], 9002), nil)
-	ok("hover: ... line by line", #glow() == (1 + math.ceil(CORNER - (TALL - f.panes[1].y - f.panes[1].h))) * 3, #glow())
+	ok("hover: ... line by line", #glow() == (1 + math.max(0, math.ceil(CORNER - (TALL - f.panes[1].y - f.panes[1].h)))) * 3, #glow())
 	clean("hover in the corner")
 end
 
@@ -1109,9 +1109,8 @@ do
 			local t = r[5]
 			if r[1] < p.x - 0.01 or r[3] > p.x + p.w + 0.01 or r[2] < p.y - 0.01 or r[4] > p.y + p.h + 0.01 then return "outside the pane" end
 			local low = mapPage().map:GetHeight() - (r[2] + r[4]) / 2
-			local round = mapPage().map:GetHeight() == TALL
-			local inset = round and low < CORNER and r[4] - r[2] < 1.01 and CORNER - math.sqrt(CORNER ^ 2 - (CORNER - low) ^ 2) or 0
-			if round and low < CORNER and r[4] - r[2] > 1.01 and (r[1] < CORNER or r[3] > WIDE - CORNER) then return "over the round corner" end
+			local inset = low < CORNER and r[4] - r[2] < 1.01 and CORNER - math.sqrt(CORNER ^ 2 - (CORNER - low) ^ 2) or 0
+			if low < CORNER and r[4] - r[2] > 1.01 and (r[1] < CORNER or r[3] > WIDE - CORNER) then return "over the round corner" end
 			if r[1] < inset - 0.01 or r[3] > WIDE - inset + 0.01 then return "outside the round corner" end
 			for i, want in ipairs({ px(x + t.coord[1] * fw) - r[1], px(x + t.coord[2] * fw) - r[3], py(y + t.coord[3] * fh) - r[2], py(y + t.coord[4] * fh) - r[4] }) do
 				if math.abs(want) > 0.01 then return ("shifted: side %d by %.3f"):format(i, want) end
@@ -1213,7 +1212,7 @@ do
 	ok("wide: ... larger than before, not stretched, inside the room", k > WIDE / 1002 + 0.01 and even(p) and near2(p.w, WIDE) and p.h < TALL - 34 and near2(p.y - 34, TALL - p.y - p.h), about(p))
 	eq("wide: ... its pieces in place", wrongAt(53, 612, 150, 238, 256, 256, 256), nil)
 	f = zone(ISLE, { ["1000:300:1:150"] = "51,52,53,54,55,56,57,58" })
-	ok("wide: from edge to edge: the size of before", plain(f.panes[1], TALL) or near2(f.panes[1].w, WIDE) and near2(f.panes[1].u0, 0) and near2(f.panes[1].h, 252), about(f.panes[1]))
+	ok("wide: from edge to edge: the size of before", plain(f.panes[1], TALL) or near2(f.panes[1].w, WIDE) and near2(f.panes[1].u0, 0) and near2(f.panes[1].h, WIDE * 668 / 1002), about(f.panes[1]))
 	clean("wide")
 
 	-- over a list
@@ -1323,7 +1322,7 @@ do
 		local s = mapPage().map:GetEffectiveScale()
 		return (l - ml) / s, (mb + mh - bt - h) / s, (l - ml + w) / s, (mb + mh - bt) / s
 	end
-	local function atSide() local _, y0, _, y1 = box(mapPage().card) return y1 == TALL - 13 and "bottom" or y0 == (mapPage().view and 34 or 24) + 8 and "top" or y0 .. " " .. y1 end
+	local function atSide() local _, y0, _, y1 = box(mapPage().card) return y1 == TALL - 8 and "bottom" or y0 == (mapPage().view and 34 or 24) + 8 and "top" or y0 .. " " .. y1 end
 	local function hidden(b, r) -- (the middle of a mark, with r round it, under the row)
 		local x0, y0, x1, y1 = box(b)
 		local cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -1335,19 +1334,17 @@ do
 	local f = mapPage()
 	do -- the size
 		local win = WuberFrame
-		ok("size: the map reaches the window's rim at the left, the right and the bottom", f.map:GetWidth() == WIDE and f.map:GetHeight() == TALL and win:GetTop() - f.map:GetTop() == 56
-			and f.map:GetBottom() == win:GetBottom() + 1)
+		ok("size: the same room round the map as over the tabs", f.map:GetWidth() == WIDE and f.map:GetHeight() == TALL and win:GetTop() - f.map:GetTop() == 56
+			and f.map:GetBottom() == win:GetBottom() + 14 and f.map:GetLeft() == win:GetLeft() + 14 and f.map:GetRight() == win:GetRight() - 14 and win:GetTop() - win.close:GetTop() == 14)
 		local body = f.parent
 		ok("size: the pages' own room is what it was", body:GetWidth() == 348 and body:GetHeight() == 428 and body:GetLeft() == win:GetLeft() + 16 and win:GetTop() - body:GetTop() == 56)
 		-- yards to a unit: 348 x 364 showed Kalimdor's 0.97 of 24533.2 yards on 340, and the Eastern Kingdoms' 0.97 of 23466.5
 		local k = f.panes[1].h / ((f.panes[1].v1 - f.panes[1].v0) * 24533.2)
 		local a, b = k / (340 / (0.97 * 24533.2)), k / (340 / (0.97 * 23466.5))
-		ok(("size: Kalimdor is %.1f%% larger than it was, the Eastern Kingdoms %.1f%%"):format(a * 100 - 100, b * 100 - 100), a > 1.13 and b > 1.08 and (a + b) / 2 > 1.11)
-		local rim, over = win.surface.rim.parts[1].parent, nil
-		for _, list in ipairs({ f.tiles, f.sea, f.glow }) do for _, t in ipairs(list) do if t.parent:GetFrameLevel() >= rim:GetFrameLevel() then over = true end end end
-		ok("size: the window's rim lies over the picture, and takes no click", not over and rim ~= win and not rim:IsMouseEnabled() and rim:GetWidth() == 380 and rim:GetHeight() == 500)
-		local x0, y0, x1 = box(f.lineTop)
-		ok("size: a thin line along its top, none at the window's bottom", x0 == 0 and y0 == 0 and x1 == WIDE and f.lineTop:GetHeight() == 1 and f.lineTop:IsVisible() and not f.lineLow:IsVisible())
+		ok(("size: Kalimdor is %.1f%% larger than it was, the Eastern Kingdoms %.1f%%"):format(a * 100 - 100, b * 100 - 100), a > 1.05 and b > 1.01)
+		local rim, over = f.map.surface.rim.parts, nil
+		for _, t in ipairs(f.sea) do if t.layer ~= "BORDER" or t.sub >= rim[1].sub then over = true end end
+		ok("size: its own thin rim lies over the sea", not over and #rim == 9 and rim[1].layer == "BORDER" and rim[1]:IsVisible())
 	end
 
 	-- the sea
@@ -1359,10 +1356,10 @@ do
 				local list = {} -- (this column's)
 				for _, r in ipairs(all) do if x >= r[1] and x < r[3] then list[#list + 1] = r end end
 				local d = math.min(x, WIDE - x)
-				local foot = m.map:GetHeight() - ((m.map:GetHeight() == TALL and d < CORNER) and CORNER - math.sqrt(CORNER ^ 2 - (CORNER - d) ^ 2) + 1 or 0)
+				local foot = m.map:GetHeight() - (d < CORNER and CORNER - math.sqrt(CORNER ^ 2 - (CORNER - d) ^ 2) + 1 or 0)
 				for y = 24.25, top, 1 do if seaAt(x, y, list) < 0.999 then wrong = ("bare over the art at %.1f %.1f"):format(x, y) end end
 				for y = bottom + 0.01, foot - 0.01, 1 do if seaAt(x, y, list) < 0.999 then wrong = ("bare under the art at %.1f %.1f"):format(x, y) end end
-				if seaAt(x, top + 0.02, list) < 0.98 or seaAt(x, bottom - 0.02, list) < 0.98 then wrong = ("the art's end shows at %.1f"):format(x) end
+				if seaAt(x, top + 0.02, list) < 0.98 or (bottom < foot and seaAt(x, bottom - 0.02, list) < 0.98) then wrong = ("the art's end shows at %.1f"):format(x) end
 				local was
 				for y = math.max(24.01, top - 2), math.min(bottom + 2, foot - 0.01), 0.25 do -- (no step anywhere on the way down)
 					local a = seaAt(x, y, list)
@@ -1372,7 +1369,7 @@ do
 			end
 			-- no coast under it: north and south as the art has it
 			for u = 0.36, 0.6, 0.02 do
-				if u > p.u0 and u < p.u1 and (p.mapID == 1414 or u > 0.42 and u < 0.485) then
+				if u > p.u0 and u < p.u1 and (p.mapID == 1414 or u > 0.421 and u < 0.484) then
 					local x = p.x + (u - p.u0) / (p.u1 - p.u0) * p.w
 					for _, v in ipairs({ p.mapID == 1414 and 0.0535 or 0.0425, 0.5, 0.965 }) do
 						local a = seaAt(x, p.y + (v - p.v0) / (p.v1 - p.v0) * p.h, all)
@@ -1407,7 +1404,7 @@ do
 	end
 	M.click(pinOf("Tana"))
 	eq("sea: on the small map too", seaWrong(), nil)
-	ok("small map: straight at its bottom, with a line there", f.lineLow:IsVisible() and f.map:GetHeight() == 200 and f.map:GetWidth() == WIDE and seaAt(0.5, 199.5) == 1 and seaAt(377.5, 199.5) == 1)
+	ok("small map: the same width and corners", f.map:GetHeight() == 200 and f.map:GetWidth() == WIDE and seaAt(0.5, 199.5) == 0 and seaAt(WIDE - 0.5, 199.5) == 0 and seaAt(CORNER + 1, 199.5) == 1)
 	do
 		local l = f.list
 		ok("small map: the list under it keeps the usual margins", l:GetLeft() == WuberFrame:GetLeft() + 16 and l:GetRight() == WuberFrame:GetRight() - 16 and l:GetTop() == f.map:GetBottom())
@@ -1446,7 +1443,7 @@ do
 	M.arts[1413] = 2181 ui.mapPath = { 1413 } redraw()
 	do
 		local k = f.panes[1].h / (f.panes[1].v1 - f.panes[1].v0) / 330
-		ok(("zone: the Barrens are %.1f%% larger than they were"):format(k * 100 - 100), math.abs(k - 409 / 330) < 0.0001 and #seas() == 0, k)
+		ok(("zone: the Barrens are %.1f%% larger than they were"):format(k * 100 - 100), math.abs(k - (TALL - 34) / 330) < 0.0001 and #seas() == 0, k)
 	end
 	-- a city's glow in the round corner of a zone's map
 	M.maps[9006] = { "Corner town", 3, 1413, 1, M.maps[1413][5], M.maps[1413][6] + 5000, M.maps[1413][8] + 700, M.maps[1413][8] }
@@ -1482,12 +1479,12 @@ do
 	W.drivers = {} ui.mapPick = nil
 	M.here = { 1411, 0.5, 0.5 }
 	driver("Orgy", 9000, "Orgrimmar", { mapID = 1454, x = 0.5, y = 0.6 })
-	driver("South", 5000, "Tanaris", { mapID = 1446, x = 0.4, y = 0.6 })
+	driver("South", 5000, "Tanaris", { mapID = 1446, x = 0.4, y = 0.75 })
 	redraw()
 	M.click(pinOf("Orgy")) M.run(1)
 	do
 		local x0, y0, x1, y1 = box(f.card)
-		ok("row: on the map, 16 from the window's sides, 14 from its bottom", x0 == 15 and x1 == WIDE - 15 and y1 == TALL - 13 and y1 - y0 == 56 and f.card:GetBottom() == WuberFrame:GetBottom() + 14)
+		ok("row: on the map, 8 from its sides and its bottom", x0 == 8 and x1 == WIDE - 8 and y1 == TALL - 8 and y1 - y0 == 56)
 		ok("row: ... which keeps its size", f.map:GetHeight() == TALL and #f.panes == 2)
 		local glass, lowest = f.float.kids[1], f.card:GetFrameLevel()
 		ok("row: ... on nearly solid glass, above every pin", glass.color[4] > 0.9 and lowest > pinOf("South").danger:GetFrameLevel() and lowest > pinOf("Orgy").danger:GetFrameLevel() + 1)
@@ -1595,7 +1592,7 @@ do
 	W.db.theme = "blue" W.Fire("SETTINGS", "theme")
 	do
 		local x0, y0, x1, y1 = box(f.pill)
-		ok("label: small, in the middle near the bottom", math.abs(x0 + x1 - WIDE) < 0.01 and y1 == TALL - 13 and y1 - y0 == 26 and x1 - x0 < 200 and f.line:GetStringWidth() <= x1 - x0 - 20)
+		ok("label: small, in the middle near the bottom", math.abs(x0 + x1 - WIDE) < 0.01 and y1 == TALL - 8 and y1 - y0 == 26 and x1 - x0 < 200 and f.line:GetStringWidth() <= x1 - x0 - 20)
 		ok("label: it does not catch the mouse", not f.pill:IsMouseEnabled() and M.top(middle(f.pill)) == f.map)
 	end
 	driver("Orgy", 9000, "Orgrimmar", { mapID = 1454, x = 0.5, y = 0.6 }) redraw()
@@ -1612,19 +1609,6 @@ do
 	eq("label: a row takes its place", label(), nil)
 	W.ClearRide() ui.mapPick = nil redraw()
 	clean("label")
-
-	-- the room under the pages is taken (a banner at the foot of the window): the map gives way at once, straight at its bottom
-	local Win = W.Mod("Glass.Window")
-	local below = Win.Below
-	Win.Below = function() return 4 end
-	UI.RefreshNow()
-	ok("foot: the map ends above it, in a line", f.map:GetHeight() == 432 and f.lineLow:IsVisible() and f.panes[1] == f.full[1] and f.panes[1].room[4] == 408)
-	near("foot: ... its pins in place", pinOf("Orgy"), expect(1414, world(1454, 0.5, 0.6)))
-	ui.mapPick = "orgy" UI.RefreshNow()
-	ok("foot: ... the row too", select(4, box(f.card)) == 432 - 13)
-	Win.Below = below UI.RefreshNow()
-	ok("foot: and back", f.map:GetHeight() == TALL and not f.lineLow:IsVisible())
-	clean("foot")
 
 	-- the words that stood under the map are gone, in every language
 	local found
@@ -2053,7 +2037,7 @@ for _, o in ipairs({ "noart", "noworld", "noat" }) do
 	ok(o .. ": both continents still show", #f.panes == 2 and #pins() > 0 or o == "noworld")
 	ok(o .. ": ... out to the edges, named", f.panes[1].x == 0 and f.panes[2].x == f.panes[1].w and f.panes[2].x + f.panes[2].w == WIDE and f.names[1]:IsVisible() and f.names[2]:GetText() == "Eastern Kingdoms")
 	if o == "noart" then
-		ok("noart: pins on plain sea", tiles() == 0 and seaAt(50, 30) == 1 and seaAt(300, 430) == 1 and seaAt(100, 200) == 1)
+		ok("noart: pins on plain sea", tiles() == 0 and seaAt(50, 30) == 1 and seaAt(300, TALL - 1) == 1 and seaAt(100, 200) == 1)
 		equalBoxes("noart")
 		local file
 		for _, r in ipairs(seas()) do if r[7].file ~= "color" then file = r[7].file end end
@@ -2432,7 +2416,7 @@ do
 		ok("banner (" .. tab .. "): the page has its size and place", body and near(win:GetTop() - body:GetTop(), 56))
 		if tab == "Map" then
 			local m = W.Mod("Glass.Window").PageOf("Map").frame
-			ok("banner (Map): the map ends above it, in a line", m.map:GetHeight() == 432 and m.lineLow:IsVisible() and m.map:GetBottom() >= f:GetTop() + 7, m.map:GetBottom() - f:GetTop())
+			ok("banner (Map): the map keeps its size, clear of the banner", m.map:GetHeight() == 430 and m.map:GetBottom() >= f:GetTop() + 8, m.map:GetBottom() - f:GetTop())
 		end
 	end
 	M.point((function(l, b) return l + 40, b + 16 end)(M.rect(strip())))

@@ -1,5 +1,5 @@
 -- Module: Glass.Map
--- Purpose: the Map tab. Both continents side by side, at one scale, out to the window's edges, with a pin for every Warlock at the spot
+-- Purpose: the Map tab. Both continents side by side, at one scale, with a pin for every Warlock at the spot
 --   they broadcast; a click on a zone opens its map, a right click or Back leaves it. A click on a pin shows that Warlock's row on the
 --   map, at its bottom, or at its top when the pin or the player's own dot would be under it; where several stand together the map
 --   shrinks and all of them are listed under it, the cheapest free one marked. Only a row's Request books.
@@ -21,15 +21,15 @@ local S, Sec, Win, Ride = W.Mod("Glass.State"), W.Mod("Glass.Secure"), W.Mod("Gl
 local T, G, UI, ui = W.Theme, W.Glass, W.UI, S.ui
 local call, N = S.call, W.Num
 local INNER, BODY, REACH = Win.INNER, Win.BODY, Win.REACH
-local WIDE = INNER + 2 * REACH -- the map's width; its height is BODY + Win.Below()
+local WIDE, TALL = INNER + 2 * REACH, BODY + REACH -- the map's size
 
 local CARD, GAP, HEAD, EDGE = 56, 8, 34, 6 -- CARD: a clicked Warlock's row on the map; HEAD: an opened zone's heading
-local FOOT = 13 -- the room under that row, and under the label
+local ROOM = 8 -- round that row, and under the label
 local SMALL, TITLE = 200, 34 -- the map's height with a list open; the list's heading, with its gaps
 local STEP, SHOWN = Ride.LOW + 6, 4 -- a row of the list with its gap; how many fit
 local PIN, NEAR, PICKED = 16, 15, 1.3 -- pins closer than NEAR share one; how much larger the picked one is
 local ROUND = math.ceil(PIN * PICKED / 2) -- the room round an opened zone's land, so a picked pin at its edge is whole
-local NAME = 24 -- the room of the continents' names over their maps
+local NAME, CORNER = 24, 12 -- the room of the continents' names over their maps; the radius of the panel's corners (G.Box)
 -- the game's continent art has a black, ragged edge: these shares of it are never shown
 local RIM = { left = 0.02, right = 0.02, top = 0.02, bottom = 0.015 }
 -- ... but below, its spikes stand as high as the southern coasts, which end at 0.965. So there it is covered with open sea from elsewhere
@@ -363,7 +363,7 @@ local function layTile(f, n, over, file, tint, x, y, w, h, l, r, t, b)
 		tile = f.map:CreateTexture(nil, "BORDER", nil, -1)
 		f.tiles[n] = tile
 	end
-	tile:SetDrawLayer("BORDER", over and 0 or -1) -- (the sea is on 1, the lines on 2)
+	tile:SetDrawLayer("BORDER", over and 0 or -1) -- (the sea is on 1, the lines and the panel's rim on 2)
 	tile:SetTexture(file)
 	tile:SetTexCoord(l, r, t, b)
 	tile:SetVertexColor(tint[1], tint[2], tint[3])
@@ -397,13 +397,11 @@ local function laySea(f, n, c, x, y, w, h, down, a0, a1)
 	piece:SetShown(good)
 end
 
--- The panel in bands { top, bottom, inset }: one for most of it, then one for each line of its round lower corners (corner: their radius;
--- 0: it ends in a straight line)
-local function bands(f)
-	local high, corner = f.high, f.corner
-	local list = { { 0, high - corner, 0 }, corner = corner }
-	for i = corner, 1, -1 do
-		list[#list + 1] = { high - i, high - i + 1, corner - math.sqrt(corner ^ 2 - (corner - i + 0.5) ^ 2) }
+-- The panel in bands { top, bottom, inset }: one for most of it, then one for each line of its round lower corners
+local function bands(high)
+	local list = { { 0, high - CORNER, 0 } }
+	for i = CORNER, 1, -1 do
+		list[#list + 1] = { high - i, high - i + 1, CORNER - math.sqrt(CORNER ^ 2 - (CORNER - i + 0.5) ^ 2) }
 	end
 	return list
 end
@@ -413,7 +411,7 @@ end
 local function cut(rows, left, top, right, bottom, x0, y0, x1, y1, lay)
 	left, top, right, bottom = math.max(left, x0), math.max(top, y0), math.min(right, x1), math.min(bottom, y1)
 	if right - left <= 0.01 or bottom - top <= 0.01 then return end
-	if bottom <= rows[1][2] or (left >= rows.corner and right <= WIDE - rows.corner) then lay(left, top, right, bottom) return end
+	if bottom <= rows[1][2] or (left >= CORNER and right <= WIDE - CORNER) then lay(left, top, right, bottom) return end
 	for _, band in ipairs(rows) do
 		local l, t, r, b = math.max(left, band[3]), math.max(top, band[1]), math.min(right, WIDE - band[3]), math.min(bottom, band[2])
 		if r - l > 0.01 and b - t > 0.01 then lay(l, t, r, b) end
@@ -495,7 +493,7 @@ end
 -- Lays the panes: each tile of the art cut to the part of the map that shows, to the map itself (its last tiles are partly empty) and to
 -- the panel's round corners. A zone's pieces go over them, and the sea round them.
 local function layArt(f)
-	local n, rows, theme = 0, bands(f), T.theme
+	local n, rows, theme = 0, bands(f.high), T.theme
 	f.theme = theme
 	f.me.ring:SetShown(theme.ring == true)
 	for _, p in ipairs(f.panes) do
@@ -574,7 +572,7 @@ local function layGlow(f, p, g)
 	local kx, ky = p.w / (p.u1 - p.u0), p.h / (p.v1 - p.v0) -- the whole map's size on the panel
 	local left, top, w, h = p.x + (g.x - p.u0) * kx, p.y + (g.y - p.v0) * ky, g.w * kx, g.h * ky
 	local n, glow = 0, T.theme.map.glow
-	cut(bands(f), left, top, left + w, top + h, p.x, p.y, p.x + p.w, p.y + p.h, function(x0, y0, x1, y1)
+	cut(bands(f.high), left, top, left + w, top + h, p.x, p.y, p.x + p.w, p.y + p.h, function(x0, y0, x1, y1)
 		for _ = 1, LAYERS do
 			n = n + 1
 			local piece = f.glow[n]
@@ -662,36 +660,32 @@ end
 
 local function panesOf(mapID, high) return mapID and zonePanes(mapID, high) or worldPanes(high) end
 
--- lays the open map at this height; f.tall: the full one
+-- lays the open map at this height
 local function layView(f, high)
 	unhover(f) -- (another zone may be under the pointer now)
 	f.high = high
-	f.corner = high == BODY + REACH and Win.CORNER or 0 -- (round only in the window's own corners)
-	f.panes = high == f.tall and f.full or panesOf(f.view, high)
+	f.panes = high == TALL and f.full or panesOf(f.view, high)
 	f.map:SetHeight(high)
-	f.head:SetHeight(f.view and HEAD or NAME)
-	f.lineLow:SetShown(f.corner == 0)
 	layArt(f)
 	layNames(f)
 end
 
 -- opens the view ui.mapPath names. full: its panes at full size, where it is decided who shares a pin
-local function openView(f, mapID, tall)
-	f.view, f.opens, f.stale, f.tall = mapID, ui.opens, nil, tall
-	f.full = panesOf(mapID, tall)
+local function openView(f, mapID)
+	f.view, f.opens, f.stale = mapID, ui.opens, nil
+	f.full = panesOf(mapID, TALL)
 	f.ranks, f.ranked = {}, 0
-	layView(f, tall)
+	layView(f, TALL)
 	local info = mapInfo(mapID)
 	f.title:SetText(info and W.Str(info.name) or "")
 	f.back:SetShown(mapID ~= nil)
 end
 
--- lays the open map again: the player has explored some more, or it has another height
-local function relay(f, tall)
-	local high = f.high == f.tall and tall or f.high
-	f.stale, f.tall = nil, tall
-	f.full = panesOf(f.view, tall)
-	layView(f, high)
+-- lays the open map again: the player has explored some more
+local function relay(f)
+	f.stale = nil
+	f.full = panesOf(f.view, TALL)
+	layView(f, f.high)
 end
 
 -- a still round mark on the map
@@ -896,8 +890,8 @@ end
 -- dot; nil: not in sight). While the same one is picked on the same map it stays where it is, until something comes under it; and
 -- never moves from under the pointer.
 local function placeCard(f, d, px, py, mx, my)
-	local top, bottom = (f.view and HEAD or NAME) + GAP, f.high - FOOT - CARD
-	local function under(y, sx, sy, r) return sx ~= nil and sx > REACH - r and sx < REACH + INNER + r and sy > y - r and sy < y + CARD + r end
+	local top, bottom = (f.view and HEAD or NAME) + GAP, f.high - ROOM - CARD
+	local function under(y, sx, sy, r) return sx ~= nil and sx > ROOM - r and sx < WIDE - ROOM + r and sy > y - r and sy < y + CARD + r end
 	local function hides(y) return (under(y, px, py, ROUND + 2) and 2 or 0) + (under(y, mx, my, 9) and 1 or 0) end
 	local at, was = table.concat({ d.key, f.view or 0, f.high }, " "), f.cardAt == "top"
 	local up = was
@@ -905,7 +899,7 @@ local function placeCard(f, d, px, py, mx, my)
 	elseif not W.Plain(call(f.card.IsMouseOver, f.card)) and hides(was and bottom or top) < hides(was and top or bottom) then up = not was end
 	f.cardFor, f.cardAt = at, up and "top" or "bottom"
 	f.float:ClearAllPoints()
-	f.float:SetPoint("TOPLEFT", f.map, "TOPLEFT", REACH, -(up and top or bottom))
+	f.float:SetPoint("TOPLEFT", f.map, "TOPLEFT", ROOM, -(up and top or bottom))
 end
 
 -- the label on the map; no text: none
@@ -914,7 +908,7 @@ local function say(f, text, colour)
 	if not text then return end
 	f.line:SetText(text)
 	T.Colour(f.line, colour)
-	f.pill:SetWidth(math.min(INNER, math.ceil(N(f.line:GetStringWidth()) or INNER) + 24))
+	f.pill:SetWidth(math.min(WIDE - 2 * ROOM, math.ceil(N(f.line:GetStringWidth()) or INNER) + 24))
 end
 
 -- where the ride under way lands: the driver's own spot while they still go there
@@ -925,11 +919,11 @@ end
 
 local function drawMap(f)
 	if f.opens ~= ui.opens or not ui.mapPath then ui.mapPath, ui.mapPick, ui.mapSpot = {}, nil, nil end -- (the window opens on both continents)
-	local view, tall = ui.mapPath[#ui.mapPath], BODY + Win.Below()
+	local view = ui.mapPath[#ui.mapPath]
 	if f.view ~= view or f.opens ~= ui.opens then
 		ui.mapSpot = nil -- (other pins on another map)
-		openView(f, view, tall)
-	elseif f.stale or f.tall ~= tall then relay(f, tall) end
+		openView(f, view)
+	elseif f.stale then relay(f) end
 	if f.theme ~= T.theme then -- (another one was chosen since)
 		unhover(f)
 		layArt(f)
@@ -944,7 +938,7 @@ local function drawMap(f)
 		if open then ui.mapPick = open.list[1].key end -- (one is left there: the card)
 		open, ui.mapSpot = nil, nil
 	end
-	local high = open and SMALL or tall
+	local high = open and SMALL or TALL
 	if f.high ~= high then layView(f, high) end
 	for _, d in ipairs(all) do if d.key == ui.mapPick then pick = d end end
 	if not pick then ui.mapPick = nil end -- (gone: nobody takes their place on the card)
@@ -1003,21 +997,9 @@ Win.Page("Map", function(body)
 	page = f
 	f:SetAllPoints(body)
 	f.tiles, f.sea, f.glow, f.pins, f.names = {}, {}, {}, {}, {}
-	f.map = CreateFrame("Button", nil, f)
-	f.map:SetSize(WIDE, BODY + Win.Below())
+	f.map = G.Box(f, WIDE, TALL, "Button")
+	for _, t in ipairs(f.map.surface.rim.parts) do t:SetDrawLayer("BORDER", 2) end -- (over the sea)
 	f.map:SetPoint("TOPLEFT", f, "TOPLEFT", -REACH, 0)
-	f.head = f.map:CreateTexture(nil, "BACKGROUND") -- the heading's strip
-	f.head:SetColorTexture(1, 1, 1, 0.06)
-	f.head:SetPoint("TOPLEFT")
-	f.head:SetPoint("TOPRIGHT")
-	for i, name in ipairs({ "lineTop", "lineLow" }) do -- a thin line along the top, and along the bottom where that is not the window's own
-		local side = i == 1 and "TOP" or "BOTTOM"
-		f[name] = f.map:CreateTexture(nil, "BORDER", nil, 2)
-		f[name]:SetColorTexture(1, 1, 1, 0.16)
-		f[name]:SetHeight(1)
-		f[name]:SetPoint(side .. "LEFT")
-		f[name]:SetPoint(side .. "RIGHT")
-	end
 	f.map:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	G.Script(f.map, "OnClick", function(_, button) mapClick(f, button) end)
 	G.Script(f.map, "OnEnter", function() startHover(f) end)
@@ -1045,22 +1027,22 @@ Win.Page("Map", function(body)
 	T.Surface(f.me.ring, "ink", 1, 9).rim:SetColor("white", 1)
 	-- the row's own glass, nearly solid, above every pin; the row takes the clicks meant for it
 	f.float = CreateFrame("Frame", nil, f.map)
-	f.float:SetSize(INNER, CARD)
+	f.float:SetSize(WIDE - 2 * ROOM, CARD)
 	f.float:SetFrameLevel(f.map:GetFrameLevel() + 12)
 	T.Surface(f.float, "glass", 0.94, 12, true)
 	f.float:Hide()
-	f.card = Ride.NewRow(f.float)
+	f.card = Ride.NewRow(f.float, nil, WIDE - 2 * ROOM)
 	f.card:SetPoint("TOPLEFT")
 	f.list = buildList(f)
 	f.pill = CreateFrame("Frame", nil, f.map)
-	f.pill:SetSize(INNER, 26)
-	f.pill:SetPoint("BOTTOM", f.map, "BOTTOM", 0, FOOT)
+	f.pill:SetSize(WIDE - 2 * ROOM, 26)
+	f.pill:SetPoint("BOTTOM", f.map, "BOTTOM", 0, ROOM)
 	f.pill:SetFrameLevel(f.map:GetFrameLevel() + 10)
 	T.Surface(f.pill, "glass", 0.94, 13)
 	f.pill:Hide()
 	f.line = T.Text(f.pill, "sub", "text", "CENTER", "medium")
 	f.line:SetPoint("CENTER")
-	T.Fit(f.line, INNER - 24)
+	T.Fit(f.line, WIDE - 2 * ROOM - 24)
 	return {
 		frame = f,
 		Wheel = function(delta) if f.list:IsShown() then f.list.scroll.Wheel(delta) end end,

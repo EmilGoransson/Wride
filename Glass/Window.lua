@@ -1,7 +1,7 @@
 -- Module: Glass.Window
 -- Purpose: the one window: its frame, the tabs, opening and closing, when it draws, and the minimap button.
 -- API: UI.Toggle, UI.Show, UI.ShowDrive, UI.SelectTab, UI.IsShown, UI.Opens, UI.Refresh, UI.RefreshNow, UI.ApplyScale, UI.FlashMinimap,
---   UI.SyncMinimap; from this module: Page(tab, build, shown), AskDrivers, SyncFoot, INNER, BODY, REACH, CORNER, Below
+--   UI.SyncMinimap; from this module: Page(tab, build, shown), AskDrivers, SyncFoot, INNER, BODY, REACH
 -- Drawing: a page draws on events only, at most ten times a second. A page that shows a countdown answers true, and is then
 --   drawn again a second later; that is the only timer.
 local _, W = ...
@@ -12,9 +12,8 @@ local call, inCombat, N = S.call, S.inCombat, W.Num
 
 local WIDTH, HEIGHT, PAD, TOP = 380, 500, 16, 56
 Mod.INNER, Mod.BODY = WIDTH - PAD * 2, HEIGHT - TOP - PAD
--- A page may reach over its body's sides, to the outer line of the window's rim, which lies over the pages: REACH; the round corners there
-local ROUND = 20
-Mod.REACH, Mod.CORNER = PAD - 1, ROUND - 1
+local ABOVE = 14 -- the room over the tabs
+Mod.REACH = PAD - ABOVE -- how far the Map goes past its body, left, right and down: the same room is then round it
 
 local ORDER = { "Ride", "Map", "Drive", "Settings" }
 local WIDE = { Ride = 66, Map = 62, Drive = 74, Settings = 94 } -- (their width while there is room: tabWidths)
@@ -129,8 +128,6 @@ end
 -- and the size in Settings know nothing of it.
 local FOOT = 40
 local foot = 0 -- its height now
--- how far a page may reach under its body: to the rim, or with the banner there to a little above it (the Map ends there in a straight line)
-function Mod.Below() return foot > 0 and 4 or Mod.REACH end
 local base = 1 -- the scale without it, which the saved place is counted in
 local function footScale() -- (a window as tall as the screen has to be a little smaller with it)
 	local fits = foot > 0 and T.ScreenShare(WIDTH, HEIGHT + foot, { 0.96, 0.96 })
@@ -296,10 +293,7 @@ local function build()
 	win:SetClampedToScreen(true)
 	win:SetMovable(true)
 	win:EnableMouse(true)
-	local over = CreateFrame("Frame", nil, win) -- (its rim, above the picture of the Map tab)
-	over:SetAllPoints(win)
-	over:SetFrameLevel(win:GetFrameLevel() + 4)
-	win.surface = T.Glass(win, ROUND, over)
+	win.surface = T.Glass(win, 20)
 	win:RegisterForDrag("LeftButton")
 	G.Script(win, "OnDragStart", function() drag(true) end)
 	G.Script(win, "OnDragStop", function() drag(false) end)
@@ -311,7 +305,7 @@ local function build()
 		win.tabs[tab] = b
 	end
 	win.close = G.Round(win, BUTTON, "cross", 18, "white", 0.1, function() UI.Toggle(false) end)
-	win.close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -14)
+	win.close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -ABOVE)
 	T.Tip(win.close, W.L["Close"])
 	win.refresh = newRefresh(win)
 	win.refresh:SetPoint("RIGHT", win.close, "LEFT", -BETWEEN, 0)
