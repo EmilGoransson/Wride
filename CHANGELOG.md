@@ -2,6 +2,11 @@
 
 Each version's part of this file becomes the text of its release on GitHub.
 
+## Unreleased
+
+**New**
+- On the Map tab, the zone under the pointer lights up and a tooltip shows its name
+
 ## 1.1.3
 
 **New**

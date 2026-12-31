@@ -22,7 +22,7 @@ local GUARDED = { Show = 1, Hide = 1, SetShown = 1, SetPoint = 1, ClearAllPoints
 local NOOP = {}
 for name in ([[SetClampedToScreen SetMovable EnableMouse RegisterForDrag RegisterForClicks SetToplevel SetAutoFocus SetMaxLetters SetNumeric EnableMouseWheel
 	HighlightText SetTextInsets SetMultiLine SetCountInvisibleLetters EnableKeyboard SetPropagateKeyboardInput SetJustifyV SetMaxLines SetNonSpaceWrap SetSpacing
-	SetShadowOffset SetShadowColor SetDrawLayer SetBlendMode SetHitRectInsets RegisterUnitEvent UnregisterAllEvents SetClipsChildren SetUserPlaced
+	SetShadowOffset SetShadowColor SetDrawLayer SetHitRectInsets RegisterUnitEvent UnregisterAllEvents SetClipsChildren SetUserPlaced
 	SetDontSavePosition Raise Lower SetIgnoreParentScale SetSnapToPixelGrid SetTexelSnappingBias SetDesaturated LockHighlight UnlockHighlight SetHyperlinksEnabled
 	SetPassThroughButtons SetMouseClickEnabled SetMouseMotionEnabled SetFlattensRenderLayers SetIgnoreParentAlpha]]):gmatch("%S+") do NOOP[name] = function() end end
 
@@ -187,6 +187,7 @@ function Methods.SetTexture(f, t) f.file = t return true end
 function Methods.GetTexture(f) return f.file end
 function Methods.SetTexCoord(f, ...) f.coord = { ... } end
 function Methods.SetColorTexture(f, ...) f.file, f.color = "color", { ... } end
+function Methods.SetBlendMode(f, mode) f.blend = mode end
 function Methods.SetVertexColor(f, ...) f.color = { ... } end
 function Methods.SetText(f, t) assert(t == nil or type(t) == "string" or type(t) == "number", "SetText " .. type(t)) f.text = t and tostring(t) or "" if f.kind == "EditBox" then runScript(f, "OnTextChanged", false) end end
 function Methods.GetText(f) return f.text or "" end
@@ -230,7 +231,7 @@ TradeFrame:SetSize(384, 512)
 TradeFrame:SetPoint("LEFT", UIParent, "LEFT", 20, 0)
 TradeFrame.shown = false
 GameTooltip = new("GameTooltip", "GameTooltip", UIParent)
-GameTooltip.SetOwner = function(self, o) self.owner, self.lines = o, {} end
+GameTooltip.SetOwner = function(self, o, anchor) self.owner, self.anchor, self.lines = o, anchor, {} end
 GameTooltip.IsOwned = function(self, o) return self.owner == o end
 GameTooltip.AddLine = function(self, t) assert(type(t) == "string") self.lines[#self.lines + 1] = t end
 GameTooltip.SetText = function(self, t) assert(type(t) == "string") self.lines = { t } end
@@ -324,7 +325,8 @@ function M.load(dir, toc)
 	return W
 end
 -- The game's maps. M.maps[id] = { name, mapType, parent, continent, left, right (world y), top, bottom (world x) }, as in the Classic
--- client tables. opts: getxy (a position answers GetXY only, no x and y fields), noart, noworld (no world positions), nokids, noat
+-- client tables. opts: getxy (a position answers GetXY only, no x and y fields), noart, noworld (no world positions), nokids, noat,
+-- nolight (no highlights)
 M.maps = {
 	[947] = { "Azeroth", 1, 946 }, [1414] = { "Kalimdor", 2, 947, 1, 17066.6, -19733.2, 12799.9, -11733.3 },
 	[1415] = { "Eastern Kingdoms", 2, 947, 0, 16000, -19199.9, 7466.6, -15999.9 },
@@ -367,6 +369,15 @@ function M.map(opts)
 			end
 			return info(best)
 		end or nil,
+		-- the zone's box in shares of the open map; its picture fills 0.8 x 0.6 of the file
+		GetMapHighlightInfoAtPosition = not opts.nolight and function(id, u, v)
+			M.lit = (M.lit or 0) + 1
+			local at = C_Map.GetMapInfoAtPosition(id, u, v)
+			local m, o = maps[id], at and at.mapType == 3 and maps[at.mapID]
+			if not o then return end
+			local w, h = m[5] - m[6], m[7] - m[8]
+			return at.mapID * 1000, nil, 0.8, 0.6, (o[5] - o[6]) / w, (o[7] - o[8]) / h, (m[5] - o[5]) / w, (m[7] - o[7]) / h
+		end or nil,
 		GetMapArtLayers = function(id)
 			M.asked = M.asked + 1
 			return not opts.noart and maps[id] and { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } or nil
@@ -403,6 +414,17 @@ end
 -- the lockdown starts just after PLAYER_REGEN_DISABLED, and ends before PLAYER_REGEN_ENABLED
 function M.combat(on)
 	if on then M.fire("PLAYER_REGEN_DISABLED") lockdown = true else lockdown = false M.fire("PLAYER_REGEN_ENABLED") end
+end
+-- the pointer goes to a point of the screen, with no click. -> the frame it is on
+function M.point(x, y)
+	M.cursor = { x, y }
+	local at = M.top(x, y)
+	if at ~= M.mouse then
+		if M.mouse then runScript(M.mouse, "OnLeave") end
+		M.mouse = at
+		if at then runScript(at, "OnEnter") end
+	end
+	return at
 end
 -- a mouse click on whatever is on top at a frame's middle, as the game sends it. -> the frame that took it
 local ORDER = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }

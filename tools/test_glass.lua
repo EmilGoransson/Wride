@@ -86,7 +86,7 @@ local function redraw(event) W.Fire(event or "DRIVERS") M.run(0.5) end
 ---------------------------------------------------------------------------
 
 M = dofile(dir .. "/tools/mock.lua")
-local moving, lines, missing = {}, 0, {}
+local moving, hovers, lines, missing = {}, 0, 0, {}
 for _, file in ipairs(M.files(dir, toc)) do
 	local h = io.open(dir .. "/" .. file, "rb")
 	if not h then missing[#missing + 1] = file else
@@ -94,6 +94,9 @@ for _, file in ipairs(M.files(dir, toc)) do
 		for line in h:lines() do
 			n = n + 1
 			local code = line:gsub("%-%-.*", "")
+			-- (the map's hover is the one exception; that it runs only under the pointer is tested with the Map tab)
+			if file == "Glass/Map.lua" and code:find('f.map, "OnUpdate"', 1, true) then hovers, code = hovers + 1, "" end
+			if file == "Glass/Map.lua" and code:find('f.map:SetScript("OnUpdate", nil)', 1, true) then code = "" end
 			if code:find("CreateAnimation", 1, true) or code:find("OnUpdate", 1, true) or code:find("UIFrameFade", 1, true) then moving[#moving + 1] = file .. ":" .. n end
 			for path in code:gmatch('Media\\\\([%w_\\]+)"') do
 				local p = dir .. "/Media/" .. path:gsub("\\\\", "/")
@@ -105,7 +108,7 @@ for _, file in ipairs(M.files(dir, toc)) do
 	end
 end
 ok("files: every file of the toc and its media exists", #missing == 0, table.concat(missing, ", "))
-ok("files: no animation or OnUpdate code is loaded", #moving == 0, table.concat(moving, ", "))
+ok("files: no animation or OnUpdate code is loaded, but for the map's one hover", #moving == 0 and hovers == 1, table.concat(moving, ", ") .. " " .. hovers)
 ok("files: the new UI is under 6,000 lines (" .. lines .. ")", lines < 6000)
 
 ---------------------------------------------------------------------------
@@ -903,6 +906,149 @@ for _, x in ipairs(M.frames) do for _, p in ipairs(x.points) do if p[2] == World
 ok("game map: nothing is anchored to it or to the minimap", not anchored)
 ok("minimap: only the one button", #Minimap.kids == 1 and Minimap.kids[1] == WuberMinimapButton and not Minimap.hooks)
 clean("hidden map")
+
+---------------------------------------------------------------------------
+-- The Map tab: the zone under the pointer
+---------------------------------------------------------------------------
+
+local function tipText() return GameTooltip:IsShown() and table.concat(GameTooltip.lines, "/") or "" end
+local function glow() local t = {} for _, g in ipairs(mapPage().glow) do if g:IsVisible() then t[#t + 1] = g end end return t end
+local function tick() if mapPage().map.scripts.OnUpdate then M.script(mapPage().map, "OnUpdate", 0.1) end end
+local function pointAt(x, y) local at = M.point(x, y) tick() return at end
+-- the glow is this zone's, in blue, laid three times, each piece in its place and inside the pane and the round corners; nil: all is well
+local function glowWrong(p, id)
+	local m, z, all = M.maps[p.mapID], M.maps[id], glow()
+	if #all == 0 then return "no glow" end
+	local mw, mh = m[5] - m[6], m[7] - m[8]
+	local pl, pb, _, ph = M.rect(mapPage().map)
+	local s = mapPage().map:GetEffectiveScale()
+	local area = 0
+	for _, g in ipairs(all) do
+		if g.file ~= id * 1000 or g.blend ~= "ADD" or g.color[3] ~= 1 or g.color[1] > 0.2 then return "not its art" end
+		local l, b, w, h = M.rect(g)
+		local x0, y0 = (l - pl) / s, (pb + ph - b - h) / s
+		local x1, y1 = x0 + w / s, y0 + h / s
+		area = area + (x1 - x0) * (y1 - y0) / 3
+		if x0 < p.x - 0.01 or x1 > p.x + p.w + 0.01 or y0 < p.y - 0.01 or y1 > p.y + p.h + 0.01 then return "outside the pane" end
+		local low = ph / s - (y0 + y1) / 2
+		local inset = low < 12 and 12 - math.sqrt(144 - (12 - low) ^ 2) or 0
+		if x0 < inset - 0.01 or x1 > 348 - inset + 0.01 then return "outside the round corner" end
+		for i, q in ipairs({ { x0, y0 }, { x1, y1 } }) do
+			local u, v = p.u0 + (q[1] - p.x) / p.w * (p.u1 - p.u0), p.v0 + (q[2] - p.y) / p.h * (p.v1 - p.v0)
+			local wantU, wantV = (m[5] - u * mw - z[6]) / (z[5] - z[6]), (m[7] - v * mh - z[8]) / (z[7] - z[8])
+			if math.abs(g.coord[i] / 0.8 - (1 - wantU)) > 0.001 or math.abs(g.coord[i + 2] / 0.6 - (1 - wantV)) > 0.001 then return "shifted" end
+		end
+	end
+	-- all of the zone that shows (but for the slivers the corners take)
+	local kx, ky = p.w / (p.u1 - p.u0) / mw, p.h / (p.v1 - p.v0) / mh
+	local l, t = p.x + (m[5] - z[5] - p.u0 * mw) * kx, p.y + (m[7] - z[7] - p.v0 * mh) * ky
+	local wide = math.min(p.x + p.w, l + (z[5] - z[6]) * kx) - math.max(p.x, l)
+	local high = math.min(p.y + p.h, t + (z[7] - z[8]) * ky) - math.max(p.y, t)
+	if area > wide * high + 0.1 or area < wide * high - 70 then return ("area %.1f of %.1f"):format(area, wide * high) end
+	return nil
+end
+
+start("MAGE")
+openMap()
+f = mapPage()
+do
+	local tx, ty = expect(1414, world(1446, 0.2, 0.8))
+	ok("hover: nothing runs while the pointer is away", not f.map.scripts.OnUpdate and #glow() == 0)
+	eq("hover: (the pointer is on the map)", pointAt(tx, ty), f.map)
+	eq("hover: the tip is the zone's name alone", tipText(), "Tanaris")
+	ok("hover: ... at the pointer", GameTooltip.anchor == "ANCHOR_CURSOR_RIGHT" and GameTooltip:IsOwned(f.map), GameTooltip.anchor)
+	eq("hover: the zone glows, in its place", glowWrong(f.panes[1], 1446), nil)
+	-- asks only when the pointer has moved, and not each frame
+	local lit, at2, asked2, owned, own = M.lit, C_Map.GetMapInfoAtPosition, 0, 0, GameTooltip.SetOwner
+	GameTooltip.SetOwner = function(...) owned = owned + 1 return own(...) end
+	C_Map.GetMapInfoAtPosition = function(...) asked2 = asked2 + 1 return at2(...) end
+	for _ = 1, 20 do tick() end
+	ok("hover: a still pointer asks the game nothing", asked2 == 0 and M.lit == lit, asked2)
+	for i = 1, 60 do M.point(tx + i * 0.05, ty) M.script(f.map, "OnUpdate", 1 / 60) end
+	ok("hover: a moving one about 15 times a second", M.lit - lit >= 12 and M.lit - lit <= 16, M.lit - lit)
+	eq("hover: ... and the tip is not made anew in the same zone", owned, 0)
+	GameTooltip.SetOwner, C_Map.GetMapInfoAtPosition = own, at2
+
+	pointAt(expect(1415, world(1434, 0.6, 0.3)))
+	eq("hover: another zone, on the other continent", tipText(), "Stranglethorn Vale")
+	eq("hover: ... glows in its place", glowWrong(f.panes[2], 1434), nil)
+	pointAt(expect(1414, 5000, 3500))
+	ok("hover: the sea has neither", tipText() == "" and #glow() == 0, tipText())
+	pointAt(tx, ty) pointAt(onScreen(60, 10))
+	ok("hover: nor has a continent's name", tipText() == "" and #glow() == 0, tipText())
+	pointAt(expect(1414, world(9001, 0.5, 0.5)))
+	eq("hover: a cave is its zone", tipText(), "Tanaris")
+
+	-- onto a pin and back
+	pointAt(middle(pinOf("Tana")))
+	ok("hover: on a pin its own tip shows, and no glow", tipText() == "3 drivers/from 20s" and #glow() == 0 and not f.map.scripts.OnUpdate, tipText())
+	M.script(f.map, "OnLeave")
+	eq("hover: ... which the map does not take away", tipText(), "3 drivers/from 20s")
+	pointAt(tx, ty)
+	ok("hover: back on the map, the zone again", tipText() == "Tanaris" and #glow() > 0, tipText())
+	pointAt(5, 5)
+	ok("hover: off the window it all ends", tipText() == "" and #glow() == 0 and not f.map.scripts.OnUpdate, tipText())
+
+	-- over the small map with a list open
+	M.click(pinOf("Tana"))
+	pointAt(expect(1414, world(1446, 0.2, 0.8)))
+	eq("hover: with a list open too", tipText(), "Tanaris")
+	eq("hover: ... on the small map", glowWrong(f.panes[1], 1446), nil)
+	local x, y = expect(1414, world(1446, 0.2, 0.8))
+	M.clickAt(x, y)
+	ok("hover: a click there only closes the list", #f.panes == 2 and #rows() == 0)
+	tick()
+	local under = at2(1414, 0, 0) -- (what the grown map has under the same point)
+	for _, p in ipairs(f.panes) do
+		local sx, sy = (x - onScreen(0, 0)) / f.map:GetEffectiveScale(), (select(2, onScreen(0, 0)) - y) / f.map:GetEffectiveScale()
+		if sx >= p.x and sx < p.x + p.w then under = at2(p.mapID, p.u0 + (sx - p.x) / p.w * (p.u1 - p.u0), p.v0 + (sy - p.y) / p.h * (p.v1 - p.v0)) end
+	end
+	eq("hover: ... and the zone is worked out anew on the whole map", tipText(), under.mapType == 3 and under.name or "")
+
+	-- into a zone
+	M.clickAt(expect(1414, world(1411, 0.8, 0.5))) tick()
+	ok("hover: an opened zone does not name itself", f.panes[1].mapID == 1411 and tipText() == "" and #glow() == 0, tipText())
+	pointAt(expect(1411, world(1454, 0.7, 0.85)))
+	eq("hover: but a city in it", tipText(), "Orgrimmar")
+	eq("hover: ... with its glow", glowWrong(f.panes[1], 1454), nil)
+	UI.SelectTab("Settings") M.run(1)
+	ok("hover: another tab ends it", tipText() == "" and #glow() == 0 and not f.map.scripts.OnUpdate, tipText())
+	clean("hover")
+end
+
+do -- a zone down in the panel's round corner
+	start("MAGE")
+	M.maps[9002] = { "Rim isle", 3, 1414, 1, 16000, 1000, -6000, -11700 }
+	openMap() f = mapPage()
+	pointAt(onScreen(20, f.map:GetHeight() - 20))
+	eq("hover: a zone in the round corner", tipText(), "Rim isle")
+	eq("hover: ... glows within it", glowWrong(f.panes[1], 9002), nil)
+	ok("hover: ... line by line", #glow() == 13 * 3, #glow())
+	clean("hover in the corner")
+end
+
+do -- a client without highlights, or with odd ones
+	start("MAGE")
+	openMap({ nolight = true }) f = mapPage()
+	local function look(name, answer, lit)
+		if answer then C_Map.GetMapHighlightInfoAtPosition = answer end
+		M.point(5, 5) pointAt(expect(1414, world(1446, 0.2, 0.8)))
+		ok("no glow (" .. name .. "): the name shows all the same", tipText() == "Tanaris" and (#glow() > 0) == (lit == true), tipText() .. " " .. #glow())
+	end
+	look("no function")
+	look("no answer", function() end)
+	look("file 0", function() return 0, nil, 1, 1, 0.1, 0.1, 0.4, 0.8 end)
+	look("no file", function() return nil, nil, 1, 1, 0.1, 0.1, 0.4, 0.8 end)
+	look("no size", function() return 7, nil, 1, 1, 0, 0, 0.4, 0.8 end)
+	look("half an answer", function() return 7, nil, 1 end)
+	look("an unknown atlas", function() return nil, "Nope", 1, 1, 0.1, 0.1, 0.4, 0.8 end)
+	C_Texture = { GetAtlasInfo = function() return { file = 77, leftTexCoord = 0.5, rightTexCoord = 0.75, topTexCoord = 0, bottomTexCoord = 0.5 } end }
+	look("but an atlas is drawn", function() return nil, "Zone", 1, 1, 0.1, 0.1, 0.4, 0.8 end, true)
+	local g = glow()[1]
+	ok("atlas: ... from its part of the file", g and g.file == 77 and g.coord[1] > 0.4999 and g.coord[2] < 0.7501 and g.coord[4] < 0.5001, g and table.concat(g.coord, " "))
+	C_Texture = nil
+	clean("no glow")
+end
 
 ---------------------------------------------------------------------------
 -- The Map tab: the list of those who stand together

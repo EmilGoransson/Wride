@@ -2,8 +2,10 @@
 -- Purpose: the Map tab. Both continents side by side, in halves of one size, with a pin for every Warlock at the spot they broadcast; a click on a zone
 --   opens its map, a right click or Back leaves it. A click on a pin shows that Warlock's row under the map; where several stand
 --   together the map shrinks and all of them are listed under it, the cheapest free one marked. Only a row's Request books.
+--   The zone under the pointer glows, and a tip at the pointer has its name.
 -- API: (none; the page is Window's)
 -- Drawing: on events, and once a second while the tab is open (where you stand). The art is laid only when the view changes.
+--   An OnUpdate runs only while the pointer is on the map (which zone it is on), and asks the game only when the pointer has moved.
 --   Nothing is put on the game's own world map or on the minimap.
 -- From: Wuber's UI/Rider/WorldMap.lua (finding the continents, the crop to their land) and HomeMap.lua (the art's tiles)
 local _, W = ...
@@ -27,6 +29,8 @@ local COVER = {
 	[1] = { { 0, 0.945, 0.345, 0.9655, 0.905 }, { 0.608, 0.945, 1, 0.9655, 0.905 }, { 0, 0.9655, 1, 1, 0.02 } },
 	[0] = { { 0, 0.945, 0.345, 0.9655, 0.905 }, { 0.608, 0.945, 1, 0.9655, 0.905 }, { 0, 0.9655, 0.55, 1, 0.02 }, { 0.55, 0.9655, 1, 1, 0.905 } },
 }
+local HOVER = 1 / 15 -- seconds between two looks at where the pointer is
+local GLOW, LAYERS = { 0.16, 0.48, 1.00 }, 3 -- the zone's glow: a deeper blue than the accent, laid so many times (once is too faint to see)
 local TINT, SEA = { 0.50, 0.58, 0.72 }, { 0.15, 0.19, 0.25 } -- the art's (dim and cool, so the pins stand out); the sea where there is none
 
 ---------------------------------------------------------------------------
@@ -224,6 +228,21 @@ local function zoneAt(mapID, u, v)
 	return nil
 end
 
+-- what the pointer is on: a pane, and the point of its map (0..1, 0..1); nil: none
+local function pointed(f)
+	local cx, cy = call(GetCursorPosition)
+	cx, cy = N(cx), N(cy)
+	local s, l, t = N(f.map:GetEffectiveScale()), N(f.map:GetLeft()), N(f.map:GetTop())
+	if not (cx and cy and s and s > 0 and l and t) then return nil end
+	local x, y = cx / s - l, t - cy / s
+	for _, p in ipairs(f.panes) do
+		if x >= p.x and x <= p.x + p.w and y >= p.y and y <= p.y + p.h then
+			return p, p.u0 + (x - p.x) / p.w * (p.u1 - p.u0), p.v0 + (y - p.y) / p.h * (p.v1 - p.v0)
+		end
+	end
+	return nil
+end
+
 local function mapClick(f, button)
 	if button == "RightButton" then back() return end
 	if ui.mapSpot then -- (beside the open pin: the list closes, no zone opens)
@@ -232,24 +251,14 @@ local function mapClick(f, button)
 		UI.RefreshNow()
 		return
 	end
-	local cx, cy = call(GetCursorPosition)
-	cx, cy = N(cx), N(cy)
-	local s, l, t = N(f.map:GetEffectiveScale()), N(f.map:GetLeft()), N(f.map:GetTop())
-	if not (cx and cy and s and s > 0 and l and t) then return end
-	local x, y = cx / s - l, t - cy / s
-	for _, p in ipairs(f.panes) do
-		if x >= p.x and x <= p.x + p.w and y >= p.y and y <= p.y + p.h then
-			local u, v = p.u0 + (x - p.x) / p.w * (p.u1 - p.u0), p.v0 + (y - p.y) / p.h * (p.v1 - p.v0)
-			local id = zoneAt(p.mapID, u, v)
-			if not id then return end
-			local path = ui.mapPath
-			for i = #path, 1, -1 do if path[i] == id then for j = #path, i, -1 do path[j] = nil end end end -- (back to one already open)
-			path[#path + 1] = id
-			W.Sound("click")
-			UI.RefreshNow()
-			return
-		end
-	end
+	local p, u, v = pointed(f)
+	local id = p and zoneAt(p.mapID, u, v)
+	if not id then return end
+	local path = ui.mapPath
+	for i = #path, 1, -1 do if path[i] == id then for j = #path, i, -1 do path[j] = nil end end end -- (back to one already open)
+	path[#path + 1] = id
+	W.Sound("click")
+	UI.RefreshNow()
 end
 
 ---------------------------------------------------------------------------
@@ -326,6 +335,112 @@ local function layArt(f)
 	for i = n + 1, #f.tiles do f.tiles[i]:Hide() end
 end
 
+---------------------------------------------------------------------------
+-- The zone under the pointer: its name in a tip, and its glow
+---------------------------------------------------------------------------
+
+-- The game's own highlight at a point of a map, or nil: { file, x, y, w, h (where, in shares of the whole map), l, r, t, b (the
+-- texture's edges) }. Laid as Blizzard's MapHighlightDataProvider does: a file has its picture in its top left part, an atlas fills
+-- the same box.
+local function glowAt(mapID, u, v)
+	if type(C_Map) ~= "table" then return nil end
+	local file, atlas, wide, high, w, h, x, y = call(C_Map.GetMapHighlightInfoAtPosition, mapID, u, v)
+	file, atlas, wide, high, w, h, x, y = N(file), W.Str(atlas), N(wide), N(high), N(w), N(h), N(x), N(y)
+	if not (w and h and x and y) or w <= 0 or h <= 0 then return nil end
+	local l, r, t, b = 0, wide, 0, high
+	if atlas then
+		local info = type(C_Texture) == "table" and W.Plain(call(C_Texture.GetAtlasInfo, atlas))
+		if type(info) ~= "table" then return nil end
+		file = W.Plain(info.file) or W.Plain(info.filename)
+		l, r, t, b = N(info.leftTexCoord), N(info.rightTexCoord), N(info.topTexCoord), N(info.bottomTexCoord)
+	elseif file and file <= 0 then return nil end
+	if not (file and l and r and t and b) then return nil end
+	return { file = file, x = x, y = y, w = w, h = h, l = l, r = r, t = t, b = b }
+end
+
+local function hideGlow(f)
+	f.lit = nil
+	for _, piece in ipairs(f.glow) do piece:Hide() end
+end
+
+-- lays the glow, cut like the art: to the pane and to the panel's round corners
+local function layGlow(f, p, g)
+	if not g then hideGlow(f) return end
+	local lit = table.concat({ p.mapID, tostring(g.file), g.x, g.y, g.w, g.h, g.l, g.t }, " ")
+	if f.lit == lit then return end -- (it is there already)
+	f.lit = lit
+	local kx, ky = p.w / (p.u1 - p.u0), p.h / (p.v1 - p.v0) -- the whole map's size on the panel
+	local left, top, w, h = p.x + (g.x - p.u0) * kx, p.y + (g.y - p.v0) * ky, g.w * kx, g.h * ky
+	local n = 0
+	for _, band in ipairs(bands(f.high)) do
+		local x0, x1 = math.max(left, p.x, band[3]), math.min(left + w, p.x + p.w, INNER - band[3])
+		local y0, y1 = math.max(top, p.y, band[1]), math.min(top + h, p.y + p.h, band[2])
+		if x1 - x0 > 0.01 and y1 - y0 > 0.01 then
+			for _ = 1, LAYERS do
+				n = n + 1
+				local piece = f.glow[n]
+				if not piece then
+					piece = f.map:CreateTexture(nil, "ARTWORK") -- (over the art; the pins are frames of their own, above it)
+					piece:SetBlendMode("ADD")
+					f.glow[n] = piece
+				end
+				piece:SetTexture(g.file, nil, nil, "TRILINEAR")
+				call(piece.SetDesaturated, piece, true) -- (the art has a colour of its own)
+				piece:SetVertexColor(GLOW[1], GLOW[2], GLOW[3])
+				piece:SetTexCoord(g.l + (x0 - left) / w * (g.r - g.l), g.l + (x1 - left) / w * (g.r - g.l),
+					g.t + (y0 - top) / h * (g.b - g.t), g.t + (y1 - top) / h * (g.b - g.t))
+				piece:SetSize(x1 - x0, y1 - y0)
+				piece:ClearAllPoints()
+				piece:SetPoint("TOPLEFT", f.map, "TOPLEFT", x0, -y0)
+				piece:Show()
+			end
+		end
+	end
+	for i = n + 1, #f.glow do f.glow[i]:Hide() end
+end
+
+-- forgets the zone; while the pointer is on the map the next frame finds it anew
+local function unhover(f)
+	f.overX, f.overY, f.over, f.wait = nil, nil, nil, 0
+	hideGlow(f)
+	T.TipHide(f.map) -- (a pin's own tip stays)
+end
+
+local function hover(f)
+	local cx, cy = call(GetCursorPosition)
+	cx, cy = N(cx), N(cy)
+	if not (cx and cy) or (cx == f.overX and cy == f.overY) then return end
+	f.overX, f.overY = cx, cy
+	local p, u, v = pointed(f)
+	local id = p and zoneAt(p.mapID, u, v)
+	layGlow(f, p, id and glowAt(p.mapID, u, v))
+	if id == f.over then return end -- (the game itself moves the tip with the pointer)
+	f.over = id
+	local info = mapInfo(id)
+	local name = info and W.Str(info.name)
+	if name then T.TipShow(f.map, name, nil, "ANCHOR_CURSOR_RIGHT") else T.TipHide(f.map) end
+end
+
+local function startHover(f)
+	unhover(f)
+	hover(f)
+	f.wait = HOVER
+	G.Script(f.map, "OnUpdate", function(_, passed)
+		f.wait = f.wait - passed
+		if f.wait > 0 then return end
+		f.wait = HOVER
+		hover(f)
+	end)
+end
+local function stopHover(f)
+	f.map:SetScript("OnUpdate", nil)
+	unhover(f)
+end
+
+---------------------------------------------------------------------------
+-- The view
+---------------------------------------------------------------------------
+
 -- the continents' names over their maps, and the bar between the two; none on a zone's map
 local function layNames(f)
 	for i in ipairs(ORDER) do
@@ -344,6 +459,7 @@ end
 
 -- lays the open map at this height
 local function layView(f, high)
+	unhover(f) -- (another zone may be under the pointer now)
 	f.high = high
 	f.panes = high == VIEW and f.full or (f.view and zonePanes(f.view, high) or worldPanes(high))
 	f.map:SetHeight(high)
@@ -623,11 +739,14 @@ end
 Win.Page("Map", function(body)
 	local f = CreateFrame("Frame", nil, body)
 	f:SetAllPoints(body)
-	f.tiles, f.pins, f.names = {}, {}, {}
+	f.tiles, f.glow, f.pins, f.names = {}, {}, {}, {}
 	f.map = G.Box(f, INNER, VIEW, "Button")
 	f.map:SetPoint("TOPLEFT")
 	f.map:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	G.Script(f.map, "OnClick", function(_, button) mapClick(f, button) end)
+	G.Script(f.map, "OnEnter", function() startHover(f) end)
+	G.Script(f.map, "OnLeave", function() stopHover(f) end) -- (also when the pointer goes onto a pin)
+	G.Script(f.map, "OnHide", function() stopHover(f) end)
 	f.back = G.Button(f.map, 72, 24, "plain", W.L["Back"], back)
 	f.back:SetPoint("TOPLEFT", f.map, "TOPLEFT", EDGE, -5)
 	f.title = T.Text(f.map, "body", "white", "CENTER", "medium")
