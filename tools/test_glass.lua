@@ -252,6 +252,16 @@ for _, s in ipairs({ { "accepted", "Cheap accepted", "Cancel ride" }, { "invited
 	ride(s[1], s[4])
 	ok("ride: " .. s[1], shows(s[2]) and button(s[3]) and #rows() == 0, tostring(shows(s[2]) ~= nil) .. "/" .. tostring(button(s[3]) ~= nil))
 end
+-- the one button lies at the bottom of the window; with a small one under it, it makes room
+do
+	local function at(label) local _, _, _, _, y = button(label):GetPoint(1) return y end
+	ride("summoning", { id = "low" })
+	eq("ride: a button alone is at the bottom", at("Cancel ride"), 0)
+	ride("arrived", { id = "low" })
+	eq("ride: over the small button when there are two", at("Pay 50s"), 46)
+	ride("summoning", { id = "low2" })
+	eq("ride: and back at the bottom", at("Cancel ride"), 0)
+end
 ride("arrived", { id = 2, price = 0 })
 ok("ride: a free ride asks for no gold", not button("Pay 50s") and shows("Nothing to pay") and button("End ride"))
 ride("arrived", { id = 3 })

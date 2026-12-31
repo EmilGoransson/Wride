@@ -511,6 +511,7 @@ local function buildActive(body)
 
 	f.main = G.Button(f, INNER, 46, "main", "")
 	f.main:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 46)
+	f.mainAt = 46
 	f.small = G.Button(f, INNER, 34, "plain", "")
 	f.small:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 4)
 	for _, b in ipairs({ f.main, f.small }) do
@@ -532,6 +533,15 @@ local function setButton(b, spec)
 	b:SetStyle(spec[3])
 	b:SetLabel(spec[1])
 	if b.run == "cancel" then ui.cancelButton = b end
+end
+
+-- the main button sits at the bottom, or over the small one when there is one
+local function placeMain(f, y)
+	if f.mainAt == y then return end
+	f.mainAt = y
+	f.main:ClearAllPoints()
+	f.main:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, y)
+	f.main.since = now() -- (it moved under the pointer: a click right now was meant for what was there before)
 end
 
 local function choices(f, list)
@@ -570,6 +580,7 @@ local function drawActive(f, rv, bs)
 	local main, small = buttonsOf(rv, bs)
 	setButton(f.main, main)
 	setButton(f.small, small)
+	placeMain(f, small and 46 or 0)
 
 	local list
 	if rv and (rv.state == "arrived" or rv.state == "paying") and (rv.price or 0) > 0 then
