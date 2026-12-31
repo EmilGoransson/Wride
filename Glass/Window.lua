@@ -17,7 +17,7 @@ Mod.REACH = PAD - ABOVE -- how far the Map goes past its body, left, right and d
 
 local ORDER = { "Ride", "Map", "Drive", "Settings" }
 local WIDE = { Ride = 66, Map = 62, Drive = 74, Settings = 94 } -- (their width while there is room: tabWidths)
-local pages = {} -- tab -> { build(body) -> page { Draw() -> countdown?, Wheel? }, shown() }
+local pages = {} -- tab -> { build(body) -> page { Draw() -> countdown?, Wheel?, Again()? (its own tab was clicked) }, shown() }
 
 function Mod.Page(tab, build, shown) pages[tab] = { build = build, shown = shown } end
 function Mod.PageOf(tab) return pages[tab].page end -- (tools/test_glass.lua)
@@ -272,7 +272,7 @@ end
 -- the round button that asks them, at one place on every tab; its swirl has the accent's colour while the answers come in
 local function newRefresh(win)
 	local asked = 0
-	local b = G.Round(win, BUTTON, "swirl", 18, "white", 0.1, function(b)
+	local b = G.Round(win, BUTTON, "swirl", 18, "veil", 0.1, function(b)
 		UI.Refresh()
 		if not Mod.AskDrivers() then return end
 		asked = asked + 1
@@ -304,7 +304,7 @@ local function build()
 		local b = G.Button(win, WIDE[tab], 28, "plain", words[tab], function() UI.SelectTab(tab) end)
 		win.tabs[tab] = b
 	end
-	win.close = G.Round(win, BUTTON, "cross", 18, "white", 0.1, function() UI.Toggle(false) end)
+	win.close = G.Round(win, BUTTON, "cross", 18, "veil", 0.1, function() UI.Toggle(false) end)
 	win.close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -ABOVE)
 	T.Tip(win.close, W.L["Close"])
 	win.refresh = newRefresh(win)
@@ -375,6 +375,8 @@ function UI.SelectTab(tab)
 	if tab == "Clickers" then tab = "Drive" end -- (the crew part of the Drive tab)
 	if not pages[tab] then return end
 	if tab == "Ride" and ui.tab == "Ride" then ui.peek = nil end
+	local again = tab == ui.tab and pages[tab].page and pages[tab].page.Again
+	if again then again() end
 	ui.tab = tab
 	UI.RefreshNow()
 end

@@ -87,6 +87,7 @@ Glass\Pay.lua
 Glass\Window.lua
 Glass\Ride.lua
 Glass\Map.lua
+Glass\ThemeEditor.lua
 Glass\Settings.lua
 Drive\Core.lua
 Drive\Places.lua

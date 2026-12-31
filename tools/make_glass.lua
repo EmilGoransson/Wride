@@ -22,7 +22,8 @@ local function cover(px, py, test)
 	return n / (SS * SS)
 end
 
-local function write(name, alpha, size)
+-- colour(x, y) -> r, g, b, each 0 to 255; without it: white
+local function write(name, alpha, size, colour)
 	local N = size or N
 	local f = assert(io.open(root .. "/Media/glass/" .. name .. ".tga", "wb"))
 	-- uncompressed 32-bit, top-left origin
@@ -30,7 +31,9 @@ local function write(name, alpha, size)
 	for y = 0, N - 1 do
 		local row = {}
 		for x = 0, N - 1 do
-			row[#row + 1] = string.char(255, 255, 255, math.floor(alpha(x, y) * 255 + 0.5))
+			local r, g, b = 255, 255, 255
+			if colour then r, g, b = colour(x, y) end
+			row[#row + 1] = string.char(b, g, r, math.floor(alpha(x, y) * 255 + 0.5))
 		end
 		f:write(table.concat(row))
 	end
@@ -50,6 +53,10 @@ write("sheen", function(x, y)
 	local t = y / (N - 1)
 	return cover(x, y, function(a, b) return inside(a, b, 0) end) * (1 - t) ^ 2
 end)
+-- a line of the same strength all round, for what is chosen
+write("ring", function(x, y) return cover(x, y, function(a, b) return inside(a, b, 0) and not inside(a, b, 3) end) end)
+-- all that the shape leaves out: in the panel's colour it gives a picture round corners
+write("frame", function(x, y) return cover(x, y, function(a, b) return not inside(a, b, 0) end) end)
 -- the swirl of the addon's icon (docs/icon.svg) as two thin arms. 32 x 32, near the size it is shown at: the game would
 -- draw a bigger one with ragged edges
 local SW, arms = 32, {}
@@ -81,6 +88,21 @@ write("half", function(x, y)
 	return cover(x, y, function(a, b)
 		return a + b >= SW and (a - SW / 2) ^ 2 + (b - SW / 2) ^ 2 <= (SW / 2) ^ 2
 	end)
+end, SW)
+-- the dot of the player's own theme: every colour, in a circle from the top
+local WHEEL = { { 255, 107, 107 }, { 255, 194, 92 }, { 107, 227, 138 }, { 92, 168, 255 }, { 185, 143, 255 } }
+write("rainbow", function(x, y)
+	return cover(x, y, function(a, b) return (a - SW / 2) ^ 2 + (b - SW / 2) ^ 2 <= (SW / 2) ^ 2 end)
+end, SW, function(x, y)
+	local at = math.atan2(x + 0.5 - SW / 2, SW / 2 - y - 0.5) / (2 * math.pi) % 1 * #WHEEL
+	local from, to, k, c = WHEEL[math.floor(at) + 1], WHEEL[(math.floor(at) + 1) % #WHEEL + 1], at % 1, {}
+	for i = 1, 3 do c[i] = math.floor(from[i] + (to[i] - from[i]) * k + 0.5) end
+	return c[1], c[2], c[3]
+end)
+-- a soft spot: the lit zone in the picture of the player's own theme
+write("spot", function(x, y)
+	local far = math.sqrt((x + 0.5 - SW / 2) ^ 2 + (y + 0.5 - SW / 2) ^ 2) / (SW / 2)
+	return far >= 1 and 0 or math.min(1, (1 - far) * 1.8) ^ 1.5
 end, SW)
 -- the plus and the minus of a value in Settings, for the same reason
 local function bar(along, across) return math.max(0, along - 8) ^ 2 + across ^ 2 <= 1.25 ^ 2 end

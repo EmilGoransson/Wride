@@ -7,7 +7,7 @@
 --   The zone under the pointer glows, and a tip at the pointer has its name.
 --   The art's tint, the glow, and the plain sea where the room is larger than the art are the colour theme's (T.theme.map).
 --   An opened zone shows its roads, towns and names, explored or not, and is zoomed in to its own land.
--- API: (none; the page is Window's)
+-- API: (none; the page is Window's); from this module: ArtOf
 -- Events: On MAP_EXPLORATION_UPDATED
 -- Drawing: on events, and once a second while the tab is open (where you stand). The art is laid only when the view changes, when
 --   something new was explored with a zone open, or when another theme was chosen.
@@ -16,7 +16,7 @@
 -- From: Wuber's UI/Rider/WorldMap.lua (finding the continents, the crop to their land) and HomeMap.lua (the art's tiles);
 --   a zone's pieces as in Blizzard's MapExplorationDataProvider
 local _, W = ...
-W.Module("Glass.Map", { "Data.MapPieces", "Glass.Window", "Glass.Ride", "Glass.Secure" })
+local Mod = W.Module("Glass.Map", { "Data.MapPieces", "Glass.Window", "Glass.Ride", "Glass.Secure" })
 local S, Sec, Win, Ride = W.Mod("Glass.State"), W.Mod("Glass.Secure"), W.Mod("Glass.Window"), W.Mod("Glass.Ride")
 local T, G, UI, ui = W.Theme, W.Glass, W.UI, S.ui
 local call, N = S.call, W.Num
@@ -104,7 +104,7 @@ local function continents()
 	return out
 end
 
--- a map's own art: { w, h, tw, th, cols, files }, or nil
+-- a map's own art: { w, h, tw, th, cols, files }, or nil (Glass.ThemeEditor shows a corner of one too)
 local function artOf(mapID)
 	local layers = ask("GetMapArtLayers", mapID)
 	local l = type(layers) == "table" and W.Plain(layers[1])
@@ -120,6 +120,8 @@ local function artOf(mapID)
 	end
 	return { w = w, h = h, tw = tw, th = th, cols = cols, files = list }
 end
+
+Mod.ArtOf = artOf
 
 -- The pieces of detail on a zone's art: { { x, y, w, h (in the art's pixels), cols, files } }; none: an empty list. Those the player has
 -- explored come from the game, the rest from Data.MapPieces. They overlap with soft edges, so their order is always the same.
@@ -494,7 +496,7 @@ end
 -- the panel's round corners. A zone's pieces go over them, and the sea round them.
 local function layArt(f)
 	local n, rows, theme = 0, bands(f.high), T.theme
-	f.theme = theme
+	f.stamp = T.stamp
 	f.me.ring:SetShown(theme.ring == true)
 	for _, p in ipairs(f.panes) do
 		local a, right, bottom = p.art, p.x + p.w, p.y + p.h
@@ -773,7 +775,8 @@ local function newPin(f)
 	return b
 end
 
-local STATE = { open = "pin", busy = "red", paused = "rest" }
+local STATE = { open = "pin", busy = "red", paused = "rest" } -- a pin's colour, by its first Warlock ...
+local RIMS, WORDS = { open = "pinrim", paused = "restrim" }, { open = "onpin", paused = "onrest" } -- ... its rim's and its number's; else ink
 
 -- The Warlocks in the view, those who stand together under one pin: { x, y (at full size), spot (its first one's), list }. The list's
 -- order (cheapest free first) holds in each. Who shares a pin is decided on the full-size map and in the order they came into the
@@ -839,7 +842,8 @@ local function drawPins(f, groups, open)
 		end
 		local picked = mine or g == open
 		b.surface:SetColor(STATE[g.list[1].state], g.spot.rough and 0.6 or 1) -- (paler: only the place is known)
-		b.surface.rim:SetColor(picked and "white" or "ink", 1)
+		b.surface.rim:SetColor(picked and "white" or RIMS[g.list[1].state] or "ink", 1)
+		T.Colour(b.count, WORDS[g.list[1].state] or "ink")
 		local size = picked and PICKED or 1
 		b:SetScale(size)
 		b:SetFrameLevel(f.map:GetFrameLevel() + (picked and 7 or 4)) -- (above its neighbours and their Danger marks)
@@ -924,7 +928,7 @@ local function drawMap(f)
 		ui.mapSpot = nil -- (other pins on another map)
 		openView(f, view)
 	elseif f.stale then relay(f) end
-	if f.theme ~= T.theme then -- (another one was chosen since)
+	if f.stamp ~= T.stamp then -- (another theme was chosen since, or a colour of the player's own)
 		unhover(f)
 		layArt(f)
 	end
@@ -1014,7 +1018,8 @@ Win.Page("Map", function(body)
 		f.names[i] = T.Text(f.map, "sub", "text", "CENTER", "medium")
 	end
 	f.bar = f.map:CreateTexture(nil, "BORDER", nil, 2)
-	f.bar:SetColorTexture(1, 1, 1, 0.3)
+	f.bar:SetColorTexture(1, 1, 1, 1)
+	T.Colour(f.bar, "mapveil", 0.3)
 	f.bar:SetWidth(2)
 	f.goal = dot(f, 34, 1, "pin", 0.35) -- (on the map, so in the pins' colour)
 	f.goal.surface.rim:SetColor("pin", 1)

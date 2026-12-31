@@ -785,7 +785,8 @@ W.DEFAULTS = {
 	streamMark = false,     -- (2.7.2) "Streaming: login cover marker": a tiny block drawn while in the world, for the Streamer Kit's login cover (UI.StreamMark); off by default
 	streamHide = false,     -- (2.7.1) "Streaming: hide names": Wride's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); display only, off by default
 	quietAbout = nil,       -- { [folder] = true }: similar addons whose notice was answered "Don't show again" (Glass/Conflict.lua)
-	theme = "blue",         -- "Colours": "blue", "forever", "violet" or "moon" (Glass/Theme.lua, T.THEMES)
+	theme = "blue",         -- "Colours": "blue", "forever", "moon" or "mine" (Glass/Theme.lua, T.CHOICES)
+	ownTheme = nil,         -- the player's own theme ("mine"): { [part] = { r, g, b } }, each 0 to 1, for the parts in T.PARTS; nil: never opened
 	glass = 20,             -- (2.9.1) "Glass": 0..60 percent of a living skin's backdrop through the cards' fills (T.GlassPercent); none in other looks
 }
 
@@ -1011,8 +1012,29 @@ local function fill(db, defaults)
 end
 
 local FX_LEVELS = { full = true, light = true, off = true }
--- (T.THEMES of Glass/Theme.lua; any other value, as Wuber's own themes, becomes the default)
-local THEME_IDS = { blue = true, forever = true, violet = true, moon = true }
+-- (T.CHOICES of Glass/Theme.lua; any other value, as Wuber's own themes, becomes the default)
+local THEME_IDS = { blue = true, forever = true, moon = true, mine = true }
+-- the parts of the player's own theme (T.PARTS there)
+local THEME_PARTS = { "glass", "accent", "text", "muted", "map", "pin", "glow" }
+-- whether v is a saved colour that can be used: { r, g, b }, each 0 to 1
+function W.IsColour(v)
+	if type(v) ~= "table" then return false end
+	for i = 1, 3 do
+		local n = W.Num(v[i])
+		if not n or n < 0 or n > 1 then return false end
+	end
+	return true
+end
+-- only whole colours of known parts; one that is missing shows as Wride Blue's (T.MyColour)
+local function cleanTheme(own)
+	if type(own) ~= "table" then return nil end
+	local out = {}
+	for _, part in ipairs(THEME_PARTS) do
+		local c = own[part]
+		if W.IsColour(c) then out[part] = { c[1], c[2], c[3] } end
+	end
+	return out
+end
 
 -- the folders of OTHERS in Glass/Conflict.lua
 local SIMILAR = { Wuber = true, Wyft = true, WyftLight = true, WyftLightweight = true }
@@ -1086,6 +1108,7 @@ function W.InitDB()
 	if type(db.advertOnline) ~= "boolean" then db.advertOnline = true end
 	if not FX_LEVELS[db.fx] then db.fx = "full" end
 	if not THEME_IDS[db.theme] then db.theme = "blue" end
+	db.ownTheme = cleanTheme(db.ownTheme)
 	if type(db.plates) ~= "boolean" then db.plates = true end
 	if type(db.ballerShades) ~= "boolean" then db.ballerShades = true end
 	if type(db.ballerOthers) ~= "boolean" then db.ballerOthers = true end

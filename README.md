@@ -48,7 +48,7 @@ Type `/wride` (or `/wyft`) or click the minimap button. `/wride <place>` searche
 - **Ride**: search for a place or a Warlock and click Request. Your ride is then followed here, step by step.
 - **Map**: every Warlock on a map of both continents. Point at a zone to see its name and light it up, click it to open it with its roads and towns, right-click to go back. Click a pin to see who is there: one Warlock's row shows on the map, several are listed under it.
 - **Drive** (Warlocks and their crews): open or close, your place and price, your advert, crew and riders.
-- **Settings**: window size, glass, colours (Wride Blue, WoW Forever, Shadow or Moonlight), sounds, minimap button, price limit and automatic whispers.
+- **Settings**: window size, glass, colours (Wride Blue, WoW Forever, Moonlight or a theme of your own), sounds, minimap button, price limit and automatic whispers. The many-coloured dot is your own theme: click it, click a part in the small picture, then pick a colour.
 
 When your driver opens a trade, Wride shows what to pay. It never puts gold in a trade and never accepts one: you do that yourself.
 
