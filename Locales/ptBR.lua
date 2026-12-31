@@ -4988,6 +4988,14 @@ L["Pick your window size, request a summon on the first click, and enjoy Wride E
 L["Glass"] = "Vidro"
 L["Colours"] = "Cores"
 
+-- Glass/Conflict.lua
+L["%s is also on"] = "%s também está ativo"
+L["%s are also on"] = "%s também estão ativos"
+L["Wride can't work properly beside it. Turn %s off?"] = "O Wride não funciona direito ao lado dele. Desativar %s?"
+L["Wride can't work properly beside them. Turn them off?"] = "O Wride não funciona direito ao lado deles. Desativá-los?"
+L["Turn off and reload"] = "Desativar e recarregar"
+L["Couldn't turn off %s. Please do that in the AddOns list (Esc > AddOns), then type /reload."] = "Não foi possível desativar %s. Faça isso na lista de AddOns (Esc > AddOns) e digite /reload."
+
 -- (2.9.1) Take turns
 L["Take turns"] = "Revezar"
 L["take turns soul shards summoner crew rotate most"] = "revezar fragmentos alma invocador equipe alternar mais"

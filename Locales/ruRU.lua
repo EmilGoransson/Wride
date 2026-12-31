@@ -5085,6 +5085,14 @@ L["Pick your window size, request a summon on the first click, and enjoy Wride E
 L["Glass"] = "Стекло"
 L["Colours"] = "Цвета"
 
+-- Glass/Conflict.lua
+L["%s is also on"] = "Также включён %s"
+L["%s are also on"] = "Также включены %s"
+L["Wride can't work properly beside it. Turn %s off?"] = "Wride не может нормально работать рядом с ним. Выключить %s?"
+L["Wride can't work properly beside them. Turn them off?"] = "Wride не может нормально работать рядом с ними. Выключить их?"
+L["Turn off and reload"] = "Выключить и перезагрузить"
+L["Couldn't turn off %s. Please do that in the AddOns list (Esc > AddOns), then type /reload."] = "Не удалось выключить %s. Сделайте это в списке аддонов (Esc > AddOns), затем введите /reload."
+
 -- (2.9.1) Take turns
 L["Take turns"] = "По очереди"
 L["take turns soul shards summoner crew rotate most"] = "по очереди осколки души призыватель команда чередовать больше"

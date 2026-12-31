@@ -4980,6 +4980,14 @@ L["Pick your window size, request a summon on the first click, and enjoy Wride E
 L["Glass"] = "玻璃"
 L["Colours"] = "顏色"
 
+-- Glass/Conflict.lua
+L["%s is also on"] = "%s 也已啟用"
+L["%s are also on"] = "%s 也已啟用"
+L["Wride can't work properly beside it. Turn %s off?"] = "Wride 無法與它同時正常運作。要關閉 %s 嗎？"
+L["Wride can't work properly beside them. Turn them off?"] = "Wride 無法與它們同時正常運作。要全部關閉嗎？"
+L["Turn off and reload"] = "關閉並重新載入"
+L["Couldn't turn off %s. Please do that in the AddOns list (Esc > AddOns), then type /reload."] = "無法關閉 %s。請在插件列表（Esc > 插件）中關閉，然後輸入 /reload。"
+
 -- (2.9.1) Take turns
 L["Take turns"] = "輪流召喚"
 L["take turns soul shards summoner crew rotate most"] = "輪流 靈魂碎片 召喚者 團隊 輪換 最多"

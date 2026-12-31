@@ -308,6 +308,26 @@ M.chat = {}
 DEFAULT_CHAT_FRAME.AddMessage = function(_, t) M.chat[#M.chat + 1] = t end
 NUM_CHAT_WINDOWS = 1
 KEY_BUTTON2 = "Right Mouse Button"
+-- The other addons. M.addons[folder] = true: loaded, and on for every character; M.off[folder]: who it is off for ("all": everyone).
+-- M.stuck[folder]: a disable does nothing. M.did: what was asked, in order. A reload is only written down; M.noReload: it is refused
+M.addons, M.off, M.stuck, M.did = {}, {}, {}, {}
+C_AddOns = {
+	IsAddOnLoaded = function(name) local is = M.addons[name] == true return is, is end,
+	GetAddOnEnableState = function(name, who)
+		local off = M.off[name] or {}
+		return M.addons[name] and not off.all and not off[who or "all"] and 2 or 0
+	end,
+	DisableAddOn = function(name, who)
+		M.did[#M.did + 1] = "off " .. name .. " " .. (who or "all")
+		if not M.stuck[name] then M.off[name] = M.off[name] or {} M.off[name][who or "all"] = true end
+	end,
+	SaveAddOns = function() M.did[#M.did + 1] = "save" end,
+}
+C_UI = { Reload = function()
+	assert(not lockdown, "a reload in a fight")
+	M.did[#M.did + 1] = "reload"
+	if M.noReload then M.fire("ADDON_ACTION_BLOCKED", "Wride", "Reload()") end
+end }
 M.override = {}
 function SetOverrideBindingClick(_, _, key, name, button) M.override[key] = name .. ":" .. button end
 function ClearOverrideBindings() M.override = {} end

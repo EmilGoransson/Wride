@@ -81,6 +81,7 @@ Glass\Theme.lua
 Glass\Widgets.lua
 Glass\State.lua
 Glass\Notice.lua
+Glass\Conflict.lua
 Glass\Secure.lua
 Glass\Pay.lua
 Glass\Window.lua

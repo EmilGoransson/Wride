@@ -1,5 +1,5 @@
 -- Runs the window in a small mock client (tools/mock.lua): the Ride list, a ride from request to rating, the Drive tab with a crew and a
--- queue, the Map tab, Settings, the colour themes, and what combat allows. usage: lua5.1 tools/test_glass.lua [addonDir] [tocName]
+-- queue, the Map tab, Settings, the colour themes, the notice about another addon, and what combat allows. usage: lua5.1 tools/test_glass.lua [addonDir] [tocName]
 local dir, toc = arg[1] or ".", arg[2] or "Wride.toc"
 local failed = 0
 local function ok(name, good, got)
@@ -9,13 +9,14 @@ end
 local function eq(name, got, want) ok(name, got == want, tostring(got) .. ", want " .. tostring(want)) end
 
 local M, W, UI, ui
--- a fresh client; class: the player's; locale: the client's language
-local function start(class, locale, saved)
-	for _, k in ipairs({ "WuberFrame", "WuberDriveButton", "WrideDB", "WuberDB" }) do rawset(_G, k, nil) end
+-- a fresh client; class: the player's; locale: the client's language; before: runs before the addon loads
+local function start(class, locale, saved, before)
+	for _, k in ipairs({ "WuberFrame", "WuberDriveButton", "WrideDB", "WuberDB", "WyftLightDB", "StaticPopup1" }) do rawset(_G, k, nil) end
 	M = dofile(dir .. "/tools/mock.lua")
 	M.me.class = class
 	if locale then GetLocale = function() return locale end end
 	WrideDB = saved
+	if before then before() end
 	W = M.load(dir, toc)
 	M.fire("ADDON_LOADED", "Wride") M.fire("PLAYER_LOGIN") M.fire("PLAYER_ENTERING_WORLD", true, false)
 	M.run(5)
@@ -1968,6 +1969,248 @@ do
 		r2.label:SetText("Colours of the window")
 		ok("theme row (" .. l .. "): a long label goes smaller", r2.name:GetStringWidth() <= r2.name:GetWidth() and r2.label:GetRight() < r2.name:GetLeft(), r2.name:GetWidth())
 		clean("theme row (" .. l .. ")")
+	end
+end
+
+---------------------------------------------------------------------------
+-- Another one of the family is on too
+---------------------------------------------------------------------------
+
+do
+	local ME = "Player-1-Tester"
+	local ALL = { "Wuber", "Wyft", "WyftLight", "WyftLightweight" }
+	local function with(list, more) return function()
+		for _, name in ipairs(list) do M.addons[name] = true end
+		if more then more() end
+	end end
+	local function notice() local f = button(W.L["Not now"]) or button(W.L["Close"]) return f and f.parent end
+	local function says() local f = notice() return f and f.title:GetText() .. " / " .. f.line:GetText() end
+	local function did() return table.concat(M.did, ", ") end
+	local function off() return button(W.L["Turn off and reload"]) end
+
+	start("MAGE") M.run(10)
+	ok("other: none on: no notice", not notice() and did() == "")
+	clean("other: none")
+
+	-- each one, and several
+	for i, name in ipairs({ "Wuber", "Wyft", "Wyft Light", "Wyft Lightweight" }) do
+		start("MAGE", nil, nil, with({ ALL[i] }))
+		eq("other (" .. name .. "): said by its name", says(), name .. " is also on / Wride can't work properly beside it. Turn " .. name .. " off?")
+		eq("other (" .. name .. "): nothing is done without a click", did(), "")
+		M.run(120) ok("other (" .. name .. "): it stays until it is answered", notice())
+		M.click(off())
+		eq("other (" .. name .. "): the click turns it off for this character, saves that and reloads, once", did(), "off " .. ALL[i] .. " " .. ME .. ", save, reload")
+		clean("other (" .. name .. ")")
+	end
+	start("MAGE", nil, nil, with({ "WyftLight", "Wuber" }))
+	eq("other: two", says(), "Wuber and Wyft Light are also on / Wride can't work properly beside them. Turn them off?")
+	M.click(off())
+	eq("other: ... are both turned off, and no other", did(), "off Wuber " .. ME .. ", off WyftLight " .. ME .. ", save, reload")
+	start("MAGE", nil, nil, with(ALL))
+	ok("other: four", says():find("Wuber, Wyft, Wyft Light and Wyft Lightweight are also on", 1, true), says())
+	M.click(off())
+	eq("other: ... one reload for all", did(), "off Wuber " .. ME .. ", off Wyft " .. ME .. ", off WyftLight " .. ME .. ", off WyftLightweight " .. ME .. ", save, reload")
+	clean("other: several")
+
+	do -- how it looks
+		start("MAGE", nil, nil, with({ "Wuber" }))
+		local f, T = notice(), W.Theme
+		local function is(o, c) for i = 1, 3 do if math.abs(o.color[i] - c[i]) > 0.0001 then return false end end return true end
+		local function look(c)
+			return is(f.surface.fill.parts[1], c.glass) and is(f.title, c.text) and is(f.line, c.text) and is(f.off.surface.fill.parts[1], c.accent)
+				and is(f.off.label, T.C.ink) and is(f.later.surface.fill.parts[1], T.C.white) and is(f.later.label, c.text)
+		end
+		ok("other: the title is the heavier line, the main button the accent", f.title.font:find("Bold") and f.line.font:find("Regular") and look(T.THEMES[1].colours))
+		W.db.theme = "forever" W.Fire("SETTINGS", "theme")
+		ok("other: it follows another colour theme", T.theme.key == "forever" and look(T.theme.colours))
+		ok("other: no secure frame", not f.protected and not f.off.protected and not f.later.protected)
+	end
+
+	-- Not now
+	start("MAGE", nil, nil, with({ "Wuber" }))
+	local function saved(t, depth) -- all that is saved, in one line
+		local keys, out = {}, {}
+		for k in pairs(t) do keys[#keys + 1] = k end
+		table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+		for _, k in ipairs(keys) do out[#out + 1] = tostring(k) .. "=" .. (type(t[k]) == "table" and saved(t[k]) or tostring(t[k])) end
+		return "{" .. table.concat(out, ",") .. "}"
+	end
+	local kept = saved(WrideDB)
+	M.click(button("Not now"))
+	eq("other: Not now closes it and saves nothing", tostring(notice()) .. " " .. tostring(saved(WrideDB) == kept), "nil true")
+	M.run(300) M.combat(true) M.run(1) M.combat(false) M.run(5)
+	ok("other: ... until the next login", not notice() and did() == "")
+	start("MAGE", nil, WrideDB, with({ "Wuber" }))
+	ok("other: ... when it is back", notice())
+	clean("other: Not now")
+
+	-- a click as it comes up was meant for what was there before
+	M.combat(true) M.combat(false)
+	for _ = 1, 40 do if notice() then break end M.run(0.05) end
+	M.script(off(), "OnClick", "LeftButton") M.script(button("Not now"), "OnClick", "LeftButton")
+	ok("other: a click the moment it comes up does nothing", notice() and did() == "", did())
+
+	-- what does not go as it should
+	start("MAGE", nil, nil, with({ "Wuber", "Wyft", "WyftLight" }, function() M.stuck.Wyft, M.stuck.WyftLight = true, true end))
+	M.click(off())
+	ok("other: those that would not turn off are named, and nothing reloads", says():find("Couldn't turn off Wyft and Wyft Light. Please do that in the AddOns list", 1, true) and not did():find("reload"), says())
+	M.run(60)
+	ok("other: ... with no second try", not off() and not did():find("reload") and select(2, did():gsub("off Wyft " .. ME:gsub("%-", "%%-"), "")) == 1, did())
+	M.click(button("Close"))
+	ok("other: ... and it can be closed", not notice())
+	clean("other: stuck")
+	start("MAGE", nil, nil, with({ "Wuber" }, function() M.noReload = true end))
+	M.click(off())
+	M.script(notice().off, "OnClick", "LeftButton")
+	M.run(2)
+	ok("other: a refused reload: the player is told to type it, after one try", says():find("Type /reload to finish", 1, true) and not off() and select(2, did():gsub("reload", "")) == 1, says())
+	clean("other: refused reload")
+	start("MAGE", nil, nil, with({ "Wuber" }, function() C_UI, ReloadUI = {}, nil end))
+	M.click(off()) M.run(2)
+	ok("other: no reload in this client: the same", says():find("Type /reload to finish", 1, true), says())
+	clean("other: no reload")
+	start("MAGE", nil, nil, with({ "Wuber" }, function() C_UI = {} ReloadUI = function() M.did[#M.did + 1] = "old reload" end end))
+	M.click(off())
+	eq("other: the older name of the reload", did(), "off Wuber " .. ME .. ", save, old reload")
+	ReloadUI = nil
+	start("MAGE", nil, nil, with({ "Wuber" }, function()
+		C_AddOns.GetAddOnEnableState = function(name) return M.off[name] and M.off[name].Tester and 0 or 2 end
+	end))
+	M.click(off())
+	eq("other: a client that knows characters by name", did(), "off Wuber " .. ME .. ", off Wuber Tester, save, reload")
+	-- before C_AddOns: globals, and the state's arguments the other way round
+	start("MAGE", nil, nil, with({ "Wuber" }, function()
+		local new = C_AddOns
+		C_AddOns = false
+		IsAddOnLoaded, DisableAddOn, SaveAddOns = new.IsAddOnLoaded, new.DisableAddOn, new.SaveAddOns
+		GetAddOnEnableState = function(who, name) assert(who == "Tester") return new.GetAddOnEnableState(name, who) end
+	end))
+	M.click(off())
+	eq("other: the old global functions", did(), "off Wuber Tester, save, reload")
+	IsAddOnLoaded, DisableAddOn, SaveAddOns, GetAddOnEnableState = nil, nil, nil, nil
+	clean("other: old globals")
+	start("MAGE", nil, nil, with({ "Wuber" }, function() C_AddOns = {} end)) M.run(10)
+	ok("other: a client without these functions: no notice", not notice())
+	clean("other: no functions")
+	start("MAGE", nil, nil, with({ "Wuber" }, function() C_AddOns = { IsAddOnLoaded = C_AddOns.IsAddOnLoaded } end))
+	M.click(off()) M.run(2)
+	ok("other: ... without one to turn it off: says where to", says():find("Couldn't turn off Wuber", 1, true) and did() == "", says())
+	clean("other: no disable")
+	start("MAGE", nil, nil, with({ "Wuber" }, function() C_AddOns.GetAddOnEnableState, C_AddOns.SaveAddOns = nil, nil end))
+	M.click(off())
+	eq("other: ... without one to ask: taken at its word", did(), "off Wuber " .. ME .. ", reload")
+	clean("other: no state")
+
+	-- when it comes
+	start("MAGE", nil, nil, with({ "Wuber" }, function() M.combat(true) end)) M.run(20)
+	ok("other: not in a fight", not notice())
+	M.combat(false) M.run(2)
+	ok("other: ... but after it", notice())
+	M.combat(true)
+	ok("other: a fight takes it away at once", not notice())
+	M.run(5) M.combat(false) M.run(2)
+	ok("other: ... and it comes back", notice())
+	ride("requesting", { id = "o1" })
+	ok("other: so does a ride", not notice())
+	for _, s in ipairs({ "accepted", "invited", "ingroup", "summoning", "portal", "arrived", "paying" }) do
+		ride(s, { id = "o1" }) M.run(3)
+		ok("other: ... at every step (" .. s .. ")", not notice())
+	end
+	W.ride = nil W.Fire("RIDE") M.run(20)
+	ok("other: ... and it comes back after the ride", notice())
+	local state = W.Booking.State
+	W.Booking.State = function() return { active = true } end
+	M.run(2) ok("other: not while a booking looks for a driver", not notice())
+	W.Booking.State = state
+	M.run(2) ok("other: ... (back)", notice())
+	StaticPopup1 = CreateFrame("Frame", "StaticPopup1", UIParent) StaticPopup_Show("ANY")
+	ok("other: it makes way for one of the game's boxes", not notice())
+	StaticPopup1:Hide() M.run(2)
+	ok("other: ... (back)", notice())
+	WorldMapFrame:Show() M.run(2) ok("other: and for the open map", not notice())
+	WorldMapFrame:Hide() M.run(2) ok("other: ... (back)", notice())
+	clean("other: when")
+
+	start("WARLOCK", nil, nil, with({ "Wuber" })) M.run(1)
+	ok("other: a Warlock without riders sees it", notice())
+	for _, s in ipairs({ "queued", "invited", "joined", "summoning", "waiting", "arrived" }) do
+		W.Drive.customers = { ann = { key = "ann", name = "Ann", state = s, at = M.now, order = 1, price = 1 } }
+		W.Fire("DRIVE")
+		ok("other: not while driving (" .. s .. ")", not notice())
+		W.Drive.customers = {} M.run(2)
+		ok("other: ... (back)", notice())
+	end
+	for _, s in ipairs({ "lead", "paid", "done" }) do
+		W.Drive.customers = { ann = { key = "ann", name = "Ann", state = s, at = M.now, order = 1, price = 1 } }
+		W.Fire("DRIVE")
+		ok("other: a rider who is " .. s .. " does not hold it back", notice())
+		W.Drive.customers = {}
+	end
+
+	-- the copy of what the others saved comes first
+	local old = { milestones = { first = 10 }, totals = { rides = 26, paidOnly = true, drivers = {}, places = {} }, rides = { "a" }, favs = { pal = true }, drive = { stats = { rides = 4 } } }
+	start("MAGE", nil, nil, with({ "Wuber", "WyftLight" }, function() WuberDB, WyftLightDB = old, { favs = { light = true } } end))
+	ok("other: what they saved is copied when it comes", notice() and W.db.importedWuber and W.db.importedWyftLight and WrideDB.favs.pal and WrideDB.favs.light and WrideDB.totals.rides == 26)
+	W.db.importedWuber = nil M.run(2)
+	ok("other: it does not come while that is not done", not notice())
+	W.db.importedWuber = true M.run(2)
+	M.click(off())
+	local after = WrideDB
+	start("MAGE", nil, after)
+	ok("other: ... and it is all there after the reload without them", not notice() and W.db.favs.pal and W.db.favs.light and W.db.totals.rides == 26 and W.db.milestones.first == 10)
+
+	-- the notices about a ride go first, and neither covers the other
+	start("MAGE", nil, nil, with({ "Wuber" }, function() M.combat(true) end))
+	UI.Toast("Ann asked for a summon", "ask") M.combat(false) M.run(3)
+	ok("other: a notice that is up goes first", shows("Ann asked for a summon") and not notice())
+	M.run(8)
+	ok("other: ... then this one", not shows("Ann asked for a summon") and notice())
+	for i, long in ipairs({ 165, 120 }) do -- (letters of the longest there are, without and with a button)
+		local line = i .. (" long line about a rider and a place"):rep(6):sub(1, long - 1)
+		UI.Toast(line, "warn", nil, nil, i == 2 and { "Give raincheck", function() end } or nil) M.run(1)
+		local above = shows(line)
+		ok("other: one that comes later shows at once, above it (" .. i .. ")", above and notice() and above.parent:GetBottom() > notice():GetTop(), above and above.parent:GetBottom())
+	end
+	clean("other: beside a notice")
+
+	-- every language, with one and with all four
+	for _, l in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+		for _, list in ipairs({ { "WyftLightweight" }, ALL }) do
+			local name = "other (" .. l .. ", " .. #list .. ")"
+			local function fits(what)
+				local f, wrong = notice(), nil
+				local texts = { f.title, f.line }
+				for i, fs in ipairs(texts) do
+					if fs:GetLeft() < f:GetLeft() + 10 or fs:GetRight() > f:GetRight() - 10 or fs:GetTop() > f:GetTop() - 10 then wrong = "outside: " .. fs:GetText() end
+					if fs:GetText():find("%%") then wrong = "not filled: " .. fs:GetText() end
+					if i == 2 and fs:GetTop() > f.title:GetBottom() then wrong = "over the title" end
+				end
+				for _, b in ipairs({ f.off, f.later }) do if b:IsVisible() then
+					if b:GetTop() > f.line:GetBottom() - 6 or b:GetBottom() < f:GetBottom() + 10 then wrong = "a button over the words" end
+					if b.label:GetStringWidth() > b.label:GetWidth() then wrong = "cut: " .. b.label:GetText() end
+				end end
+				if f.off:GetRight() > f.later:GetLeft() - 4 then wrong = "the buttons touch" end
+				ok(name .. ": " .. what .. " fits", not wrong, wrong)
+			end
+			start("MAGE", l, nil, with(list, function() for _, n in ipairs(list) do M.stuck[n] = true end end))
+			fits("the question")
+			for _, n in ipairs(#list == 1 and { "Wyft Lightweight" } or { "Wuber", "Wyft,", "Wyft Light ", "Wyft Lightweight" }) do
+				ok(name .. ": names " .. n, says():gsub("和", " "):find(n, 1, true), says())
+			end
+			if l ~= "enUS" then
+				local same
+				for _, k in ipairs({ "%s is also on", "%s are also on", "Wride can't work properly beside it. Turn %s off?", "Wride can't work properly beside them. Turn them off?",
+					"Turn off and reload", "Not now", "Close", "Type /reload to finish", "%s and %s",
+					"Couldn't turn off %s. Please do that in the AddOns list (Esc > AddOns), then type /reload." }) do
+					if W.L[k] == k or select(2, W.L[k]:gsub("%%s", "")) ~= select(2, k:gsub("%%s", "")) then same = k end
+				end
+				ok(name .. ": translated, the names' places kept", not same, same)
+			end
+			M.click(off())
+			fits("the names that stay on")
+			eq(name .. ": every text took its names", #W.Locale.fallbacks, 0)
+			clean(name)
+		end
 	end
 end
 

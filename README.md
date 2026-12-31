@@ -33,11 +33,11 @@ The perks and notices were already removed in Wyft, which Wride is built on.
 2. Put the `Wride` folder in `World of Warcraft\_forever_\Interface\AddOns\`.
    `Wride.toc` must be directly inside it: `AddOns\Wride\Wride.toc`.
 3. Restart the game and tick **Wride** in the AddOns list.
-4. Untick **Wyft** and **Wuber**. Only run one of the three at a time.
+4. Untick **Wyft** and **Wuber**. Only run one of the three at a time. If another one is still on when you log in, Wride offers to turn it off for that character.
 
 To update, delete the old `Wride` folder and put the new one in its place. Your settings are stored elsewhere and are kept.
 
-**Coming from Wuber?** Log in once with both Wuber and Wride on. Your achievements, ride history, favourites and driver stats are copied. Then turn Wuber off.
+**Coming from Wuber?** Log in once with both Wuber and Wride on. Your achievements, ride history, favourites and driver stats are copied. Then turn Wuber off: Wride asks you once the copy is made.
 
 **Coming from Wyft Light or Wuber Light?** Those are Wride's old names. Install Wride beside the old `WyftLight` folder and log in once with both on: your settings and history are copied. Then log out and delete the `WyftLight` folder.
 
