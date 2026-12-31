@@ -21,26 +21,27 @@ local SAME = { white = { 1, 1, 1 }, ink = { 0.05, 0.07, 0.11 }, red = { 1.00, 0.
 -- In the order of Settings, the default first. colours: text: the main text; muted: the quiet one; glass: the panels; accent: the one
 -- accent; amber: a warning; pin, rest: a Warlock on the map, free or paused (without one: the accent, muted).
 -- map: the tint of the continents' art (dim, so the pins stand out) and of an opened zone's (brighter, so its roads and names can be
--- read), with own: over the art's own colours, not over grey; the sea where there is no art; the glow of the zone under the pointer
--- (added to the map three times: deeper than the accent, or it would turn white).
+-- read), with own: over the art's own colours, not over grey; the sea where there is no art; edge: the sea that goes on past the
+-- continents' art, as the tinted art has it at its rim; the glow of the zone under the pointer (added to the map three times: deeper
+-- than the accent, or it would turn white).
 -- ring: the player's own dot has a ring, for a theme whose pins are nearly as white. The keys are Core/Base.lua's THEME_IDS too.
 -- (Shadow is saved as "violet": Wuber had a "shadow" of its own, and who once chose that starts in the default)
 T.THEMES = {
 	{ key = "blue", name = "Wride Blue",
 		colours = { text = { 1, 1, 1 }, muted = { 0.70, 0.74, 0.82 }, glass = { 0.07, 0.085, 0.12 }, accent = { 0.36, 0.66, 1.00 }, amber = { 1.00, 0.76, 0.36 } },
-		map = { tint = { 0.50, 0.58, 0.72 }, zone = { 0.78, 0.90, 1.00 }, sea = { 0.15, 0.19, 0.25 }, glow = { 0.16, 0.48, 1.00 } } },
+		map = { tint = { 0.50, 0.58, 0.72 }, zone = { 0.78, 0.90, 1.00 }, sea = { 0.15, 0.19, 0.25 }, edge = { 0.210, 0.244, 0.302 }, glow = { 0.16, 0.48, 1.00 } } },
 	{ key = "forever", name = "WoW Forever",
 		colours = { text = { 1, 0.945, 0.816 }, muted = { 0.824, 0.741, 0.58 }, glass = { 0.121, 0.074, 0.034 }, accent = { 0.949, 0.741, 0.239 },
 			amber = { 1, 0.58, 0.251 }, pin = { 0.384, 0.722, 1 } },
-		map = { own = true, tint = { 0.58, 0.58, 0.58 }, zone = { 0.82, 0.82, 0.82 }, sea = { 0.13, 0.19, 0.20 }, glow = { 1.00, 0.52, 0.08 } } },
+		map = { own = true, tint = { 0.58, 0.58, 0.58 }, zone = { 0.82, 0.82, 0.82 }, sea = { 0.13, 0.19, 0.20 }, edge = { 0.312, 0.235, 0.110 }, glow = { 1.00, 0.52, 0.08 } } },
 	{ key = "violet", name = "Shadow",
 		colours = { text = { 1, 1, 1 }, muted = { 0.765, 0.714, 0.847 }, glass = { 0.089, 0.058, 0.14 }, accent = { 0.725, 0.561, 1 }, amber = { 1.00, 0.76, 0.36 },
 			rest = { 0.52, 0.49, 0.57 } },
-		map = { tint = { 0.55, 0.49, 0.72 }, zone = { 0.86, 0.76, 1.00 }, sea = { 0.17, 0.16, 0.25 }, glow = { 0.45, 0.20, 1.00 } } },
+		map = { tint = { 0.55, 0.49, 0.72 }, zone = { 0.86, 0.76, 1.00 }, sea = { 0.17, 0.16, 0.25 }, edge = { 0.231, 0.206, 0.302 }, glow = { 0.45, 0.20, 1.00 } } },
 	{ key = "moon", name = "Moonlight", ring = true,
 		colours = { text = { 1, 1, 1 }, muted = { 0.671, 0.69, 0.733 }, glass = { 0.078, 0.085, 0.105 }, accent = { 0.835, 0.871, 0.925 }, amber = { 1.00, 0.76, 0.36 },
 			rest = { 0.42, 0.44, 0.49 } },
-		map = { tint = { 0.56, 0.58, 0.63 }, zone = { 0.88, 0.90, 0.94 }, sea = { 0.17, 0.19, 0.22 }, glow = { 0.28, 0.38, 0.58 } } },
+		map = { tint = { 0.56, 0.58, 0.63 }, zone = { 0.88, 0.90, 0.94 }, sea = { 0.17, 0.19, 0.22 }, edge = { 0.235, 0.244, 0.265 }, glow = { 0.28, 0.38, 0.58 } } },
 }
 T.C = {} -- the colours now
 local function use(theme) -- T.theme: the one in use
@@ -226,12 +227,13 @@ local function nine(frame, file, corner, layer, sub)
 	return s
 end
 
--- T.Surface(frame, colour, alpha, corner, plain): the fill with its rim; plain: no rim. corner: at most half the height.
-function T.Surface(frame, colour, alpha, corner, plain)
+-- T.Surface(frame, colour, alpha, corner, plain, over): the fill with its rim; plain: no rim; over: a frame of the same size that has
+-- the rim. corner: at most half the height.
+function T.Surface(frame, colour, alpha, corner, plain, over)
 	local s = { fill = nine(frame, "fill", corner, "BACKGROUND", 0) }
 	s.fill:SetColor(colour, alpha)
 	if not plain then
-		s.rim = nine(frame, "rim", corner, "BORDER", 1)
+		s.rim = nine(over or frame, "rim", corner, "BORDER", 1)
 		s.rim:SetColor("white", 0.22)
 	end
 	function s.SetColor(_, c, a) s.fill:SetColor(c, a) end
@@ -249,8 +251,8 @@ function T.GlassShare()
 	local g = W.Num(W.db and W.db.glass) or 20
 	return math.max(0, math.min(60, g)) / 100
 end
-function T.Glass(frame, corner)
-	local s = T.Surface(frame, "glass", 1 - T.GlassShare(), corner or 16)
+function T.Glass(frame, corner, over)
+	local s = T.Surface(frame, "glass", 1 - T.GlassShare(), corner or 16, nil, over)
 	s.sheen = nine(frame, "sheen", corner or 16, "BACKGROUND", 1)
 	s.sheen:SetColor("white", 0.13)
 	s.rim:SetColor("white", 0.42)

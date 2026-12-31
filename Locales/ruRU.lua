@@ -1128,7 +1128,6 @@ L["Milestone card: waits until your ride ends."] = "Карточка дости�
 -- UI/Coach.lua
 L["Type a place, like Undercity. Only drivers who match are listed."] = "Введите место, например Подгород. Показаны только подходящие водители."
 L["Click a card to see the fare, then Request summon."] = "Нажмите на карточку, чтобы увидеть тариф, затем «Запросить призыв»."
-L["Pick a driver"] = "Выберите водителя"
 L["Nothing up front. After the summon your driver opens a trade. Type the fare in the gold box and click Trade."] = "Ничего заранее. После призыва водитель откроет обмен. Введите тариф в поле золота и нажмите «Обмен»."
 L["Pay when you land"] = "Платите по прибытии"
 L["Sell summons too"] = "Продавайте призывы тоже"

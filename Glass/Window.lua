@@ -1,7 +1,7 @@
 -- Module: Glass.Window
 -- Purpose: the one window: its frame, the tabs, opening and closing, when it draws, and the minimap button.
 -- API: UI.Toggle, UI.Show, UI.ShowDrive, UI.SelectTab, UI.IsShown, UI.Opens, UI.Refresh, UI.RefreshNow, UI.ApplyScale, UI.FlashMinimap,
---   UI.SyncMinimap; from this module: Page(tab, build, shown), AskDrivers, W, H
+--   UI.SyncMinimap; from this module: Page(tab, build, shown), AskDrivers, INNER, BODY, REACH, CORNER, Below
 -- Drawing: a page draws on events only, at most ten times a second. A page that shows a countdown answers true, and is then
 --   drawn again a second later; that is the only timer.
 local _, W = ...
@@ -12,6 +12,11 @@ local call, inCombat, N = S.call, S.inCombat, W.Num
 
 local WIDTH, HEIGHT, PAD, TOP = 380, 500, 16, 56
 Mod.INNER, Mod.BODY = WIDTH - PAD * 2, HEIGHT - TOP - PAD
+-- A page may reach over its body's sides, to the outer line of the window's rim, which lies over the pages: REACH; the round corners there
+local ROUND = 20
+Mod.REACH, Mod.CORNER = PAD - 1, ROUND - 1
+-- ... and how far under its body: as far, while nothing else is at the foot of the window (less: the Map ends there in a straight line)
+function Mod.Below() return Mod.REACH end
 
 local ORDER = { "Ride", "Map", "Drive", "Settings" }
 local WIDE = { Ride = 66, Map = 62, Drive = 74, Settings = 94 } -- (their width while there is room: tabWidths)
@@ -247,7 +252,10 @@ local function build()
 	win:SetClampedToScreen(true)
 	win:SetMovable(true)
 	win:EnableMouse(true)
-	win.surface = T.Glass(win, 20)
+	local over = CreateFrame("Frame", nil, win) -- (its rim, above the picture of the Map tab)
+	over:SetAllPoints(win)
+	over:SetFrameLevel(win:GetFrameLevel() + 4)
+	win.surface = T.Glass(win, ROUND, over)
 	win:RegisterForDrag("LeftButton")
 	G.Script(win, "OnDragStart", function() drag(true) end)
 	G.Script(win, "OnDragStop", function() drag(false) end)

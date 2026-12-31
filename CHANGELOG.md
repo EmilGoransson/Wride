@@ -9,6 +9,11 @@ Each version's part of this file becomes the text of its release on GitHub.
 - An opened zone shows its roads, towns and place names, also where you haven't been, and is zoomed in to fill the map. With a list of Warlocks open under it too, as far as the whole zone still fits
 - Four colour themes, under "Colours" in Settings: Wride Blue (as before), WoW Forever, Shadow and Moonlight
 
+**Changed**
+- The map is larger: it reaches the window's edges, and both continents have the same scale. An opened zone has the larger room too
+- Click a single Warlock's pin and their row shows on the map, which keeps its size. The row moves to the top when it would cover the pin or your own dot
+- "Pick a driver" is gone. When there is nobody to show, or you have a ride under way, a small label on the map says so
+
 ## 1.1.3
 
 **New**
