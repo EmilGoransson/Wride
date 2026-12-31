@@ -4979,6 +4979,17 @@ L["Pick your window size, request a summon on the first click, and enjoy Wride E
 L["Glass"] = "유리"
 L["Colours"] = "색상"
 
+-- Glass/Conflict.lua
+L["Turn off"] = "끄기"
+L["%d similar addons are also on"] = "비슷한 애드온 %d개가 함께 켜져 있음"
+L["That didn't work. Use the AddOns list."] = "끄지 못했습니다. 애드온 목록을 이용하세요."
+L["%s is also on"] = "함께 켜져 있음: %s"
+L["%s are also on"] = "함께 켜져 있음: %s"
+L["Wride can't work properly beside it. Turn %s off?"] = "함께 켜져 있으면 Wride가 제대로 작동할 수 없습니다. 끌까요? (%s)"
+L["Wride can't work properly beside them. Turn them off?"] = "함께 켜져 있으면 Wride가 제대로 작동할 수 없습니다. 모두 끌까요?"
+L["Turn off and reload"] = "끄고 다시 불러오기"
+L["Couldn't turn off %s. Please do that in the AddOns list (Esc > AddOns), then type /reload."] = "끄지 못했습니다: %s. 애드온 목록(Esc > 애드온)에서 직접 끈 뒤 /reload 를 입력하세요."
+
 -- (2.9.1) Take turns
 L["Take turns"] = "번갈아 소환"
 L["take turns soul shards summoner crew rotate most"] = "번갈아 영혼의 조각 소환사 크루 교대 가장 많은"
