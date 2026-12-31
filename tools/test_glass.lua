@@ -1,5 +1,5 @@
 -- Runs the window in a small mock client (tools/mock.lua): the Ride list, a ride from request to rating, the Drive tab with a crew and a
--- queue, the Map tab, Settings, the colour themes, and what combat allows. usage: lua5.1 tools/test_glass.lua [addonDir] [tocName]
+-- queue, the Map tab, Settings, the colour themes, the notice about another addon, and what combat allows. usage: lua5.1 tools/test_glass.lua [addonDir] [tocName]
 local dir, toc = arg[1] or ".", arg[2] or "Wride.toc"
 local failed = 0
 local function ok(name, good, got)
@@ -9,13 +9,14 @@ end
 local function eq(name, got, want) ok(name, got == want, tostring(got) .. ", want " .. tostring(want)) end
 
 local M, W, UI, ui
--- a fresh client; class: the player's; locale: the client's language
-local function start(class, locale, saved)
-	for _, k in ipairs({ "WuberFrame", "WuberDriveButton", "WrideDB", "WuberDB" }) do rawset(_G, k, nil) end
+-- a fresh client; class: the player's; locale: the client's language; before: runs before the addon loads
+local function start(class, locale, saved, before)
+	for _, k in ipairs({ "WuberFrame", "WuberDriveButton", "WrideDB", "WuberDB", "WyftLightDB", "StaticPopup1" }) do rawset(_G, k, nil) end
 	M = dofile(dir .. "/tools/mock.lua")
 	M.me.class = class
 	if locale then GetLocale = function() return locale end end
 	WrideDB = saved
+	if before then before() end
 	W = M.load(dir, toc)
 	M.fire("ADDON_LOADED", "Wride") M.fire("PLAYER_LOGIN") M.fire("PLAYER_ENTERING_WORLD", true, false)
 	M.run(5)
@@ -1968,6 +1969,450 @@ do
 		r2.label:SetText("Colours of the window")
 		ok("theme row (" .. l .. "): a long label goes smaller", r2.name:GetStringWidth() <= r2.name:GetWidth() and r2.label:GetRight() < r2.name:GetLeft(), r2.name:GetWidth())
 		clean("theme row (" .. l .. ")")
+	end
+end
+
+---------------------------------------------------------------------------
+-- Another one of the family is on too
+---------------------------------------------------------------------------
+
+do
+	local ME = "Player-1-Tester"
+	local ALL = { "Wuber", "Wyft", "WyftLight", "WyftLightweight" }
+	local function with(list, more) return function()
+		for _, name in ipairs(list) do M.addons[name] = true end
+		if more then more() end
+	end end
+	local function notice() local f = button(W.L["Not now"]) or button(W.L["Close"]) return f and f.parent end
+	local function says() local f = notice() return f and f.title:GetText() .. " / " .. f.line:GetText() end
+	local function did() return table.concat(M.did, ", ") end
+	local function off() return button(W.L["Turn off and reload"]) end
+
+	start("MAGE") M.run(10)
+	ok("other: none on: no notice", not notice() and did() == "")
+	clean("other: none")
+
+	-- each one, and several
+	for i, name in ipairs({ "Wuber", "Wyft", "Wyft Light", "Wyft Lightweight" }) do
+		start("MAGE", nil, nil, with({ ALL[i] }))
+		eq("other (" .. name .. "): said by its name", says(), name .. " is also on / Wride can't work properly beside it. Turn " .. name .. " off?")
+		eq("other (" .. name .. "): nothing is done without a click", did(), "")
+		M.run(120) ok("other (" .. name .. "): it stays until it is answered", notice())
+		M.click(off())
+		eq("other (" .. name .. "): the click turns it off for this character, saves that and reloads, once", did(), "off " .. ALL[i] .. " " .. ME .. ", save, reload")
+		clean("other (" .. name .. ")")
+	end
+	start("MAGE", nil, nil, with({ "WyftLight", "Wuber" }))
+	eq("other: two", says(), "Wuber and Wyft Light are also on / Wride can't work properly beside them. Turn them off?")
+	M.click(off())
+	eq("other: ... are both turned off, and no other", did(), "off Wuber " .. ME .. ", off WyftLight " .. ME .. ", save, reload")
+	start("MAGE", nil, nil, with(ALL))
+	ok("other: four", says():find("Wuber, Wyft, Wyft Light and Wyft Lightweight are also on", 1, true), says())
+	M.click(off())
+	eq("other: ... one reload for all", did(), "off Wuber " .. ME .. ", off Wyft " .. ME .. ", off WyftLight " .. ME .. ", off WyftLightweight " .. ME .. ", save, reload")
+	clean("other: several")
+
+	do -- how it looks
+		start("MAGE", nil, nil, with({ "Wuber" }))
+		local f, T = notice(), W.Theme
+		local function is(o, c) for i = 1, 3 do if math.abs(o.color[i] - c[i]) > 0.0001 then return false end end return true end
+		local function look(c)
+			return is(f.surface.fill.parts[1], c.glass) and is(f.title, c.text) and is(f.line, c.text) and is(f.off.surface.fill.parts[1], c.accent)
+				and is(f.off.label, T.C.ink) and is(f.later.surface.fill.parts[1], T.C.white) and is(f.later.label, c.text)
+		end
+		ok("other: the title is the heavier line, the main button the accent", f.title.font:find("Bold") and f.line.font:find("Regular") and look(T.THEMES[1].colours))
+		W.db.theme = "forever" W.Fire("SETTINGS", "theme")
+		ok("other: it follows another colour theme", T.theme.key == "forever" and look(T.theme.colours))
+		ok("other: no secure frame", not f.protected and not f.off.protected and not f.later.protected)
+	end
+
+	-- Not now
+	start("MAGE", nil, nil, with({ "Wuber" }))
+	local function saved(t, depth) -- all that is saved, in one line
+		local keys, out = {}, {}
+		for k in pairs(t) do keys[#keys + 1] = k end
+		table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+		for _, k in ipairs(keys) do out[#out + 1] = tostring(k) .. "=" .. (type(t[k]) == "table" and saved(t[k]) or tostring(t[k])) end
+		return "{" .. table.concat(out, ",") .. "}"
+	end
+	local kept = saved(WrideDB)
+	M.click(button("Not now"))
+	eq("other: Not now closes it and saves nothing", tostring(notice()) .. " " .. tostring(saved(WrideDB) == kept), "nil true")
+	M.run(300) M.combat(true) M.run(1) M.combat(false) M.run(5)
+	ok("other: ... until the next login", not notice() and did() == "")
+	start("MAGE", nil, WrideDB, with({ "Wuber" }))
+	ok("other: ... when it is back", notice())
+	clean("other: Not now")
+
+	-- after Not now: the banner in the window, on every tab, in a room of its own
+	local function strip() -- (the banner, if it shows)
+		for _, k in ipairs(WuberFrame and WuberFrame.kids or {}) do if rawget(k, "mark") and rawget(k, "off") and M.visible(k) then return k end end
+		return nil
+	end
+	local function near(a, b) return math.abs(a - b) < 0.001 end
+	local function inside(f) -- on the window's own foot, under the page, nothing cut or covered
+		local win, wrong = WuberFrame, nil
+		if f:GetBottom() < win:GetBottom() + 8 or f:GetLeft() < win:GetLeft() + 8 or f:GetRight() > win:GetRight() - 8 then wrong = "outside the window" end
+		if f:GetTop() > win:GetTop() - 484 then wrong = "over the page" end
+		if f.text:GetStringWidth() > f.text:GetWidth() then wrong = "cut: " .. f.text:GetText() end
+		if f.text:GetText():find("%%") then wrong = "not filled: " .. f.text:GetText() end
+		if f.text:GetRight() > (f.off:IsVisible() and f.off:GetLeft() or f:GetRight()) - 4 then wrong = "over its button" end
+		if f.off:IsVisible() and f.off.label:GetStringWidth() > f.off.label:GetWidth() then wrong = "cut: " .. f.off.label:GetText() end
+		return wrong
+	end
+	start("WARLOCK", nil, nil, with({ "Wyft" }))
+	UI.Toggle(true) M.run(1)
+	local win = WuberFrame
+	local top, left = win:GetTop(), win:GetLeft()
+	for _, tab in ipairs({ "Ride", "Map", "Drive", "Settings" }) do
+		UI.SelectTab(tab) M.run(1)
+		ok("banner (" .. tab .. "): not before the answer", not strip() and win:GetHeight() == 500)
+	end
+	M.click(button("Not now"))
+	eq("banner: the window grows downwards, and stays where it is", win:GetHeight() .. " " .. tostring(near(win:GetTop(), top) and near(win:GetLeft(), left)) .. " " .. win:GetScale(), "540 true 1")
+	for _, tab in ipairs({ "Ride", "Map", "Drive", "Settings" }) do
+		UI.SelectTab(tab) M.run(1)
+		local f = strip()
+		eq("banner (" .. tab .. "): it says so", f and f.text:GetText(), "Wyft is also on")
+		eq("banner (" .. tab .. "): under the page, whole", inside(f), nil)
+		local body
+		for _, k in ipairs(win.kids) do if k.w == 348 and k.h == 428 and M.visible(k) then body = k end end
+		ok("banner (" .. tab .. "): the page has its size and place", body and near(win:GetTop() - body:GetTop(), 56))
+	end
+	M.point((function(l, b) return l + 40, b + 16 end)(M.rect(strip())))
+	M.script(strip(), "OnEnter")
+	eq("banner: its tip has the whole of it", GameTooltip.lines[1] .. " / " .. GameTooltip.lines[2], "Wyft is also on / Wride can't work properly beside it. Turn Wyft off?")
+	M.script(strip(), "OnLeave") M.mouse = nil
+	ok("banner: no secure frame", not strip().protected and not strip().off.protected and not win.protected)
+	do
+		local f, T = strip(), W.Theme
+		local function is(o, c) for i = 1, 3 do if math.abs(o.color[i] - c[i]) > 0.0001 then return false end end return true end
+		for _, key in ipairs({ "forever", "violet", "moon", "blue" }) do
+			W.db.theme = key W.Fire("SETTINGS", "theme")
+			local c = T.theme.colours
+			ok("banner: the colours of " .. key, T.theme.key == key and is(f.mark.surface.fill.parts[1], c.amber) and is(f.text, c.text) and is(f.off.label, c.text))
+		end
+	end
+	-- the saved place knows nothing of it
+	W.db.pos = { "TOPLEFT", "TOPLEFT", 300, -90 }
+	UI.Toggle(false) UI.Toggle(true) M.run(1)
+	ok("banner: a saved place is where it was", near(win:GetTop(), 768 - 90) and near(win:GetLeft(), 300) and win:GetHeight() == 540 and strip())
+	win.scripts.OnDragStart(win) win.scripts.OnDragStop(win)
+	eq("banner: ... and is saved as it was", W.db.pos[3] .. " " .. W.db.pos[4], "300 -90")
+	M.script(strip(), "OnDragStart") ok("banner: the window is dragged by it too", ui.moving == true) M.script(strip(), "OnDragStop") ok("banner: ... and let go", not ui.moving)
+	local due = W.Mod("Glass.Conflict").BannerDue
+	for _, p in ipairs({ { "TOPLEFT", "TOPLEFT", 300, -90 }, { "CENTER", "CENTER", 10, 20 }, { "BOTTOMRIGHT", "BOTTOMRIGHT", -200, 60 }, { "LEFT", "LEFT", 30, 10 } }) do
+		for _, scale in ipairs({ 1, 2 }) do -- (2: as large as the screen lets it be)
+			W.db.pos, W.db.scale = p, scale
+			W.Mod("Glass.Conflict").BannerDue = function() return false end
+			UI.Toggle(false) UI.Toggle(true) UI.RefreshNow() UI.ApplyScale()
+			local name = "banner (" .. p[1] .. ", " .. scale .. "): "
+			local s0, t0, l0 = win:GetScale(), win:GetTop() * win:GetScale(), win:GetLeft() * win:GetScale()
+			eq(name .. "without it, the window's own height", win:GetHeight() .. tostring(strip()), "500nil")
+			local saved0 = saved(W.db.pos) .. W.db.scale
+			W.Mod("Glass.Conflict").BannerDue = due
+			UI.RefreshNow()
+			ok(name .. "no taller than the screen with it", win:GetHeight() == 540 and strip() and win:GetHeight() * win:GetScale() <= 768 * 0.96 + 0.01)
+			local function stays() return near(win:GetTop() * win:GetScale(), t0) and near(win:GetLeft() * win:GetScale(), l0) end
+			ok(name .. "the top left corner stays", stays(), win:GetTop() * win:GetScale() - t0)
+			UI.Toggle(false) UI.Toggle(true)
+			ok(name .. "... and is there when it opens again", stays(), win:GetTop() * win:GetScale() - t0)
+			W.Mod("Glass.Conflict").BannerDue = function() return false end
+			UI.RefreshNow()
+			ok(name .. "and back as it was, nothing saved", win:GetHeight() == 500 and near(win:GetScale(), s0) and near(win:GetTop() * s0, t0) and near(win:GetLeft() * s0, l0) and saved(W.db.pos) .. W.db.scale == saved0)
+			W.Mod("Glass.Conflict").BannerDue = due
+			UI.RefreshNow()
+		end
+	end
+	W.db.pos, W.db.scale = nil, 1 UI.ApplyScale() UI.Toggle(false) UI.Toggle(true) M.run(1)
+	clean("banner")
+
+	-- its button
+	UI.Toggle(false) UI.Toggle(true)
+	M.script(strip().off, "OnClick", "LeftButton")
+	eq("banner: a click as it comes up does nothing", did(), "")
+	M.click(button("Turn off"))
+	eq("banner: Turn off does what the notice's button does", did(), "off Wyft " .. ME .. ", save, reload")
+	M.script(strip().off, "OnClick", "LeftButton")
+	M.run(2)
+	ok("banner: a refused reload: it says to type it, and has no button", strip().text:GetText() == "Type /reload to finish" and not button("Turn off") and not notice() and select(2, did():gsub("reload", "")) == 1, did())
+	eq("banner: ... whole", inside(strip()), nil)
+	clean("banner: refused reload")
+	start("MAGE", nil, nil, with({ "Wuber", "Wyft" }, function() M.stuck.Wyft = true end))
+	M.click(button("Not now"))
+	UI.Toggle(true) M.run(1)
+	eq("banner: two names", strip().text:GetText(), "Wuber and Wyft are also on")
+	M.click(button("Turn off"))
+	ok("banner: one that would not turn off: said short, no reload", strip().text:GetText() == "That didn't work. Use the AddOns list." and not button("Turn off") and not did():find("reload"), did())
+	M.script(strip(), "OnEnter")
+	ok("banner: ... and in full in the tip", GameTooltip.lines[2]:find("Couldn't turn off Wyft. Please do that in the AddOns list", 1, true), GameTooltip.lines[2])
+	M.script(strip(), "OnLeave")
+	clean("banner: stuck")
+	-- what the notice came to stays said after its Close
+	start("MAGE", nil, nil, with({ "Wuber" }, function() M.noReload = true end))
+	M.click(off()) M.run(2) M.click(button("Close")) UI.Toggle(true) M.run(1)
+	eq("banner: after the notice's Close: what is left to do", strip() and strip().text:GetText(), "Type /reload to finish")
+	clean("banner: after Close")
+
+	-- a fight
+	start("MAGE", nil, nil, with({ "Wuber" }))
+	M.click(button("Not now"))
+	M.combat(true) UI.Toggle(true) M.run(1)
+	ok("banner: opened in a fight, the window has it already", strip() and WuberFrame:GetHeight() == 540)
+	M.click(button("Turn off")) M.run(2)
+	eq("banner: nothing is turned off in a fight", did(), "")
+	M.combat(false) M.run(1)
+	M.click(button("Turn off"))
+	eq("banner: ... but after it", did(), "off Wuber " .. ME .. ", save, reload")
+	clean("banner: a fight")
+	start("MAGE", nil, nil, with({ "Wuber" }))
+	UI.Toggle(true) M.run(1)
+	M.combat(true)
+	local real = W.Mod("Glass.Conflict").BannerDue
+	W.Mod("Glass.Conflict").BannerDue = function() return true end
+	UI.RefreshNow() M.run(3)
+	ok("banner: due in a fight: the window keeps its size until the end", WuberFrame:GetHeight() == 500 and not strip())
+	M.combat(false) M.run(1)
+	ok("banner: ... then it comes", WuberFrame:GetHeight() == 540 and strip())
+	M.combat(true) W.Mod("Glass.Conflict").BannerDue = real
+	UI.RefreshNow() M.run(1)
+	ok("banner: over in a fight: the same", WuberFrame:GetHeight() == 540)
+	M.combat(false) M.run(1)
+	ok("banner: ... then it goes", WuberFrame:GetHeight() == 500 and not strip())
+	clean("banner: due in a fight")
+	-- with Request's secure button up, which lies over a row
+	driver("Cheap", 5000, "Ratchet") redraw()
+	local req3 = rows()[1].request
+	M.mouse = req3 M.script(req3, "OnEnter") M.run(1)
+	W.Mod("Glass.Conflict").BannerDue = function() return true end
+	W.db.pos = { "BOTTOMLEFT", "BOTTOMLEFT", 100, 100 } UI.RefreshNow()
+	ok("banner: the secure button lies on its row after it", WuberRequestButton:IsVisible() and math.abs(WuberRequestButton:GetBottom() - req3:GetBottom()) < 0.01 and WuberFrame:GetHeight() == 540)
+	M.mouse = nil
+	clean("banner: secure")
+
+	-- Don't show again
+	start("MAGE", nil, nil, with({ "Wuber" }))
+	UI.Toggle(true) M.run(1)
+	M.combat(true) M.combat(false)
+	for _ = 1, 40 do if notice() then break end M.run(0.05) end
+	M.script(notice().never, "OnClick", "LeftButton")
+	ok("silence: a click the moment it comes up does nothing", notice() and next(W.db.quietAbout) == nil)
+	M.click(button("Don't show again")) M.run(5)
+	ok("silence: neither notice nor banner, and nothing is turned off", not notice() and not strip() and WuberFrame:GetHeight() == 500 and did() == "", did())
+	eq("silence: kept for that addon", saved(WrideDB.quietAbout), "{Wuber=true}")
+	clean("silence")
+	local kept2 = WrideDB
+	start("MAGE", nil, kept2, with({ "Wuber" })) UI.Toggle(true) M.run(10)
+	ok("silence: nor at the next login", not notice() and not strip())
+	start("MAGE", nil, kept2, with({ "Wuber", "Wyft" }))
+	ok("silence: another addon asks again, about itself", says() and says():find("Wyft is also on", 1, true) == 1, says())
+	M.click(off())
+	eq("silence: ... and turns only that one off", did(), "off Wyft " .. ME .. ", save, reload")
+	start("MAGE", nil, kept2, with({ "Wuber", "Wyft", "WyftLight" }))
+	M.click(button("Don't show again"))
+	eq("silence: it adds up", saved(WrideDB.quietAbout), "{Wuber=true,Wyft=true,WyftLight=true}")
+	for _, bad in ipairs({ "yes", 7, true, { Wuber = "x", Wyft = 1, Other = true, [3] = true } }) do
+		start("MAGE", nil, { quietAbout = bad }, with({ "Wuber" }))
+		ok("silence: a bad saved value is dropped (" .. tostring(type(bad)) .. ")", type(W.db.quietAbout) == "table" and next(W.db.quietAbout) == nil and notice())
+	end
+	clean("silence: saved")
+
+	for _, l in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+		for n, list in ipairs({ { "WyftLightweight" }, { "Wuber", "Wyft" }, ALL }) do
+			start("MAGE", l, nil, with(list, function() for _, a in ipairs(list) do M.stuck[a] = true end end))
+			M.click(button(W.L["Not now"])) UI.Toggle(true) M.run(1)
+			local name = "banner (" .. l .. ", " .. #list .. "): "
+			local f = strip()
+			eq(name .. "whole", inside(f), nil)
+			local text = f.text:GetText()
+			if n == 1 then ok(name .. "the name", text:find("Wyft Lightweight", 1, true), text)
+			elseif n == 2 then ok(name .. "both names", text:find("Wuber", 1, true) and text:find("Wyft", 1, true), text)
+			else ok(name .. "all four, or how many", text:find("Wuber", 1, true) and text:find("Wyft Lightweight", 1, true) or text:find("4", 1, true), text) end
+			M.script(f, "OnEnter")
+			ok(name .. "all names in the tip", GameTooltip.lines[1]:find("Wyft", 1, true) and (n == 2 or GameTooltip.lines[1]:find("Wyft Lightweight", 1, true)))
+			M.script(f, "OnLeave")
+			M.click(f.off)
+			eq(name .. "whole when it did not work", inside(f), nil)
+			eq(name .. "every text took its values", #W.Locale.fallbacks, 0)
+			clean(name .. "end")
+		end
+	end
+
+	-- a click as it comes up was meant for what was there before
+	start("MAGE", nil, nil, with({ "Wuber" }))
+	M.combat(true) M.combat(false)
+	for _ = 1, 40 do if notice() then break end M.run(0.05) end
+	M.script(off(), "OnClick", "LeftButton") M.script(button("Not now"), "OnClick", "LeftButton")
+	ok("other: a click the moment it comes up does nothing", notice() and did() == "", did())
+
+	-- what does not go as it should
+	start("MAGE", nil, nil, with({ "Wuber", "Wyft", "WyftLight" }, function() M.stuck.Wyft, M.stuck.WyftLight = true, true end))
+	M.click(off())
+	ok("other: those that would not turn off are named, and nothing reloads", says():find("Couldn't turn off Wyft and Wyft Light. Please do that in the AddOns list", 1, true) and not did():find("reload"), says())
+	M.run(60)
+	ok("other: ... with no second try", not off() and not did():find("reload") and select(2, did():gsub("off Wyft " .. ME:gsub("%-", "%%-"), "")) == 1, did())
+	M.click(button("Close"))
+	ok("other: ... and it can be closed", not notice())
+	clean("other: stuck")
+	start("MAGE", nil, nil, with({ "Wuber" }, function() M.noReload = true end))
+	M.click(off())
+	M.script(notice().off, "OnClick", "LeftButton")
+	M.run(2)
+	ok("other: a refused reload: the player is told to type it, after one try", says():find("Type /reload to finish", 1, true) and not off() and select(2, did():gsub("reload", "")) == 1, says())
+	clean("other: refused reload")
+	start("MAGE", nil, nil, with({ "Wuber" }, function() C_UI, ReloadUI = {}, nil end))
+	M.click(off()) M.run(2)
+	ok("other: no reload in this client: the same", says():find("Type /reload to finish", 1, true), says())
+	clean("other: no reload")
+	start("MAGE", nil, nil, with({ "Wuber" }, function() C_UI = {} ReloadUI = function() M.did[#M.did + 1] = "old reload" end end))
+	M.click(off())
+	eq("other: the older name of the reload", did(), "off Wuber " .. ME .. ", save, old reload")
+	ReloadUI = nil
+	start("MAGE", nil, nil, with({ "Wuber" }, function()
+		C_AddOns.GetAddOnEnableState = function(name) return M.off[name] and M.off[name].Tester and 0 or 2 end
+	end))
+	M.click(off())
+	eq("other: a client that knows characters by name", did(), "off Wuber " .. ME .. ", off Wuber Tester, save, reload")
+	-- before C_AddOns: globals, and the state's arguments the other way round
+	start("MAGE", nil, nil, with({ "Wuber" }, function()
+		local new = C_AddOns
+		C_AddOns = false
+		IsAddOnLoaded, DisableAddOn, SaveAddOns = new.IsAddOnLoaded, new.DisableAddOn, new.SaveAddOns
+		GetAddOnEnableState = function(who, name) assert(who == "Tester") return new.GetAddOnEnableState(name, who) end
+	end))
+	M.click(off())
+	eq("other: the old global functions", did(), "off Wuber Tester, save, reload")
+	IsAddOnLoaded, DisableAddOn, SaveAddOns, GetAddOnEnableState = nil, nil, nil, nil
+	clean("other: old globals")
+	start("MAGE", nil, nil, with({ "Wuber" }, function() C_AddOns = {} end)) M.run(10)
+	ok("other: a client without these functions: no notice", not notice())
+	clean("other: no functions")
+	start("MAGE", nil, nil, with({ "Wuber" }, function() C_AddOns = { IsAddOnLoaded = C_AddOns.IsAddOnLoaded } end))
+	M.click(off()) M.run(2)
+	ok("other: ... without one to turn it off: says where to", says():find("Couldn't turn off Wuber", 1, true) and did() == "", says())
+	clean("other: no disable")
+	start("MAGE", nil, nil, with({ "Wuber" }, function() C_AddOns.GetAddOnEnableState, C_AddOns.SaveAddOns = nil, nil end))
+	M.click(off())
+	eq("other: ... without one to ask: taken at its word", did(), "off Wuber " .. ME .. ", reload")
+	clean("other: no state")
+
+	-- when it comes
+	start("MAGE", nil, nil, with({ "Wuber" }, function() M.combat(true) end)) M.run(20)
+	ok("other: not in a fight", not notice())
+	M.combat(false) M.run(2)
+	ok("other: ... but after it", notice())
+	M.combat(true)
+	ok("other: a fight takes it away at once", not notice())
+	M.run(5) M.combat(false) M.run(2)
+	ok("other: ... and it comes back", notice())
+	ride("requesting", { id = "o1" })
+	ok("other: so does a ride", not notice())
+	for _, s in ipairs({ "accepted", "invited", "ingroup", "summoning", "portal", "arrived", "paying" }) do
+		ride(s, { id = "o1" }) M.run(3)
+		ok("other: ... at every step (" .. s .. ")", not notice())
+	end
+	W.ride = nil W.Fire("RIDE") M.run(20)
+	ok("other: ... and it comes back after the ride", notice())
+	local state = W.Booking.State
+	W.Booking.State = function() return { active = true } end
+	M.run(2) ok("other: not while a booking looks for a driver", not notice())
+	W.Booking.State = state
+	M.run(2) ok("other: ... (back)", notice())
+	StaticPopup1 = CreateFrame("Frame", "StaticPopup1", UIParent) StaticPopup_Show("ANY")
+	ok("other: it makes way for one of the game's boxes", not notice())
+	StaticPopup1:Hide() M.run(2)
+	ok("other: ... (back)", notice())
+	WorldMapFrame:Show() M.run(2) ok("other: and for the open map", not notice())
+	WorldMapFrame:Hide() M.run(2) ok("other: ... (back)", notice())
+	clean("other: when")
+
+	start("WARLOCK", nil, nil, with({ "Wuber" })) M.run(1)
+	ok("other: a Warlock without riders sees it", notice())
+	for _, s in ipairs({ "queued", "invited", "joined", "summoning", "waiting", "arrived" }) do
+		W.Drive.customers = { ann = { key = "ann", name = "Ann", state = s, at = M.now, order = 1, price = 1 } }
+		W.Fire("DRIVE")
+		ok("other: not while driving (" .. s .. ")", not notice())
+		W.Drive.customers = {} M.run(2)
+		ok("other: ... (back)", notice())
+	end
+	for _, s in ipairs({ "lead", "paid", "done" }) do
+		W.Drive.customers = { ann = { key = "ann", name = "Ann", state = s, at = M.now, order = 1, price = 1 } }
+		W.Fire("DRIVE")
+		ok("other: a rider who is " .. s .. " does not hold it back", notice())
+		W.Drive.customers = {}
+	end
+
+	-- the copy of what the others saved comes first
+	local old = { milestones = { first = 10 }, totals = { rides = 26, paidOnly = true, drivers = {}, places = {} }, rides = { "a" }, favs = { pal = true }, drive = { stats = { rides = 4 } } }
+	start("MAGE", nil, nil, with({ "Wuber", "WyftLight" }, function() WuberDB, WyftLightDB = old, { favs = { light = true } } end))
+	ok("other: what they saved is copied when it comes", notice() and W.db.importedWuber and W.db.importedWyftLight and WrideDB.favs.pal and WrideDB.favs.light and WrideDB.totals.rides == 26)
+	W.db.importedWuber = nil M.run(2)
+	ok("other: it does not come while that is not done", not notice())
+	W.db.importedWuber = true M.run(2)
+	M.click(off())
+	local after = WrideDB
+	start("MAGE", nil, after)
+	ok("other: ... and it is all there after the reload without them", not notice() and W.db.favs.pal and W.db.favs.light and W.db.totals.rides == 26 and W.db.milestones.first == 10)
+
+	-- the notices about a ride go first, and neither covers the other
+	start("MAGE", nil, nil, with({ "Wuber" }, function() M.combat(true) end))
+	UI.Toast("Ann asked for a summon", "ask") M.combat(false) M.run(3)
+	ok("other: a notice that is up goes first", shows("Ann asked for a summon") and not notice())
+	M.run(8)
+	ok("other: ... then this one", not shows("Ann asked for a summon") and notice())
+	for i, long in ipairs({ 165, 120 }) do -- (letters of the longest there are, without and with a button)
+		local line = i .. (" long line about a rider and a place"):rep(6):sub(1, long - 1)
+		UI.Toast(line, "warn", nil, nil, i == 2 and { "Give raincheck", function() end } or nil) M.run(1)
+		local above = shows(line)
+		ok("other: one that comes later shows at once, above it (" .. i .. ")", above and notice() and above.parent:GetBottom() > notice():GetTop(), above and above.parent:GetBottom())
+	end
+	clean("other: beside a notice")
+
+	-- every language, with one and with all four
+	for _, l in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+		for _, list in ipairs({ { "WyftLightweight" }, ALL }) do
+			local name = "other (" .. l .. ", " .. #list .. ")"
+			local function fits(what)
+				local f, wrong = notice(), nil
+				local texts = { f.title, f.line }
+				for i, fs in ipairs(texts) do
+					if fs:GetLeft() < f:GetLeft() + 10 or fs:GetRight() > f:GetRight() - 10 or fs:GetTop() > f:GetTop() - 10 then wrong = "outside: " .. fs:GetText() end
+					if fs:GetText():find("%%") then wrong = "not filled: " .. fs:GetText() end
+					if i == 2 and fs:GetTop() > f.title:GetBottom() then wrong = "over the title" end
+				end
+				local seen = {}
+				for _, b in ipairs({ f.off, f.later, f.never }) do if b:IsVisible() then
+					seen[#seen + 1] = b
+					if b:GetLeft() < f:GetLeft() + 10 or b:GetRight() > f:GetRight() - 10 then wrong = "a button outside" end
+					if b:GetTop() > f.line:GetBottom() - 6 or b:GetBottom() < f:GetBottom() + 10 then wrong = "a button over the words" end
+					if b.label:GetStringWidth() > b.label:GetWidth() then wrong = "cut: " .. b.label:GetText() end
+				end end
+				for i, a in ipairs(seen) do for j = i + 1, #seen do
+					local b = seen[j]
+					if a:GetLeft() < b:GetRight() + 4 and b:GetLeft() < a:GetRight() + 4 and a:GetBottom() < b:GetTop() + 4 and b:GetBottom() < a:GetTop() + 4 then wrong = "the buttons touch" end
+				end end
+				if #seen ~= (what == "the question" and 3 or 1) then wrong = #seen .. " buttons" end
+				ok(name .. ": " .. what .. " fits", not wrong, wrong)
+			end
+			start("MAGE", l, nil, with(list, function() for _, n in ipairs(list) do M.stuck[n] = true end end))
+			fits("the question")
+			for _, n in ipairs(#list == 1 and { "Wyft Lightweight" } or { "Wuber", "Wyft,", "Wyft Light ", "Wyft Lightweight" }) do
+				ok(name .. ": names " .. n, says():gsub("和", " "):find(n, 1, true), says())
+			end
+			if l ~= "enUS" then
+				local same
+				for _, k in ipairs({ "%s is also on", "%s are also on", "Wride can't work properly beside it. Turn %s off?", "Wride can't work properly beside them. Turn them off?",
+					"Turn off and reload", "Not now", "Close", "Don't show again", "Turn off", "%d similar addons are also on", "That didn't work. Use the AddOns list.", "Type /reload to finish", "%s and %s",
+					"Couldn't turn off %s. Please do that in the AddOns list (Esc > AddOns), then type /reload." }) do
+					if W.L[k] == k or select(2, W.L[k]:gsub("%%s", "")) ~= select(2, k:gsub("%%s", "")) or select(2, W.L[k]:gsub("%%d", "")) ~= select(2, k:gsub("%%d", "")) then same = k end
+				end
+				ok(name .. ": translated, the names' places kept", not same, same)
+			end
+			M.click(off())
+			fits("the names that stay on")
+			eq(name .. ": every text took its names", #W.Locale.fallbacks, 0)
+			clean(name)
+		end
 	end
 end
 
