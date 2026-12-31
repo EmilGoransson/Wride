@@ -1051,6 +1051,238 @@ do -- a client without highlights, or with odd ones
 end
 
 ---------------------------------------------------------------------------
+-- The Map tab: an opened zone's detail and zoom
+---------------------------------------------------------------------------
+
+do
+	-- what is laid of a file: its textures, each { x0, y0, x1, y1 on the panel, t }
+	local function laid(file)
+		local out = {}
+		local l, b, _, h = M.rect(mapPage().map)
+		local s = mapPage().map:GetEffectiveScale()
+		for _, t in ipairs(mapPage().tiles) do
+			if t:IsVisible() and t.file == file then
+				local tl, tb, tw, th = M.rect(t)
+				out[#out + 1] = { (tl - l) / s, (b + h - tb - th) / s, (tl - l + tw) / s, (b + h - tb) / s, t }
+			end
+		end
+		return out
+	end
+	-- a tile of a piece: at x, y of the art, w x h of its file's fw x fh; whether each of its textures shows the right part of it, within
+	-- the pane and the round corners, over the base art and in the zone's tint; nil: all is well
+	local function wrongAt(file, x, y, w, h, fw, fh)
+		local p, area = mapPage().panes[1], 0
+		local kx, ky = p.w / (p.u1 - p.u0) / 1002, p.h / (p.v1 - p.v0) / 668
+		local list = laid(file)
+		if #list == 0 then return "not laid" end
+		local function px(v) return p.x + (v - p.u0 * 1002) * kx end
+		local function py(v) return p.y + (v - p.v0 * 668) * ky end
+		for _, r in ipairs(list) do
+			local t = r[5]
+			if r[1] < p.x - 0.01 or r[3] > p.x + p.w + 0.01 or r[2] < p.y - 0.01 or r[4] > p.y + p.h + 0.01 then return "outside the pane" end
+			local low = mapPage().map:GetHeight() - (r[2] + r[4]) / 2
+			local inset = low < 12 and r[4] - r[2] < 1.01 and 12 - math.sqrt(144 - (12 - low) ^ 2) or 0
+			if low < 12 and r[4] - r[2] > 1.01 and (r[1] < 12 or r[3] > 336) then return "over the round corner" end
+			if r[1] < inset - 0.01 or r[3] > 348 - inset + 0.01 then return "outside the round corner" end
+			for i, want in ipairs({ px(x + t.coord[1] * fw) - r[1], px(x + t.coord[2] * fw) - r[3], py(y + t.coord[3] * fh) - r[2], py(y + t.coord[4] * fh) - r[4] }) do
+				if math.abs(want) > 0.01 then return ("shifted: side %d by %.3f"):format(i, want) end
+			end
+			if t.coord[2] * fw > w + 0.01 or t.coord[4] * fh > h + 0.01 then return "shows the file's empty part" end
+			if t.layer ~= "BORDER" or t.sub ~= 0 then return "not between the art and the rim" end
+			if t.color[1] ~= 0.78 or t.color[2] ~= 0.9 or t.color[3] ~= 1 then return "not in the zone's tint" end
+			area = area + (r[3] - r[1]) * (r[4] - r[2])
+		end
+		local wide = math.min(p.x + p.w, px(x + w)) - math.max(p.x, px(x))
+		local high = math.min(p.y + p.h, py(y + h)) - math.max(p.y, py(y))
+		if area > wide * high + 0.1 or area < wide * high - 70 then return ("area %.1f of %.1f"):format(area, wide * high) end
+	end
+	local function near2(a, b) return math.abs(a - b) < 0.001 end
+	local function about(p) return ("%.3f %.3f %.3f %.3f at %.2f %.2f, %.2f x %.2f"):format(p.u0, p.v0, p.u1, p.v1, p.x, p.y, p.w, p.h) end
+	-- the whole map, as large as fits under the heading: how a zone without pieces looks
+	local function plain(p, high)
+		local w = math.min(348, (high - 34) * 1002 / 668)
+		return p.u0 == 0 and p.v0 == 0 and p.u1 == 1 and p.v1 == 1 and near2(p.w, w) and near2(p.h, w * 668 / 1002) and near2(p.x, (348 - w) / 2) and near2(p.y, 34 + (high - 34 - p.h) / 2)
+	end
+	local function even(p) return near2(p.w / (p.u1 - p.u0) / 1002, p.h / (p.v1 - p.v0) / 668) end
+	local ISLE, PLAIN = 9003, 9004 -- (zones of the test's own, without places)
+	local function zone(id, pieces, explored, opts)
+		start("MAGE")
+		M.maps[ISLE] = { "Test isle", 3, 1414, 1, 9000, 6000, 9000, 7000 }
+		M.maps[PLAIN] = { "Plain isle", 3, 1414, 1, 9000, 6000, 6900, 4900 }
+		openMap(opts)
+		W.MAP_PIECES[77] = pieces
+		M.arts[ISLE], M.explored[ISLE] = 77, explored
+		ui.mapPath = { id } redraw()
+		return mapPage()
+	end
+	local function piece(key, files, hover)
+		local w, h, x, y = key:match("(%d+):(%d+):(%d+):(%d+)")
+		return { textureWidth = w + 0, textureHeight = h + 0, offsetX = x + 0, offsetY = y + 0, fileDataIDs = files, isShownByMouseOver = hover or false, hitRect = {} }
+	end
+
+	-- position, partial tiles, no doubles
+	local f = zone(ISLE, { ["300:140:400:200"] = "51, 52", ["256:256:500:220"] = "53", ["100:276:420:60"] = "54,55", ["40:40:600:100"] = "56" },
+		{ piece("300:140:400:200", { 61, 62 }), piece("40:40:600:100", { 66 }, true), piece("60:60:520:120", { 67 }, true), piece("16:9:530:130", { 68 }) })
+	eq("pieces: a whole tile of the file", wrongAt(53, 500, 220, 256, 256, 256, 256), nil)
+	eq("pieces: a tile used in part, down", wrongAt(61, 400, 200, 256, 140, 256, 256), nil)
+	eq("pieces: ... and across: the smallest file it fits in", wrongAt(62, 656, 200, 44, 140, 64, 256), nil)
+	eq("pieces: a second row", wrongAt(55, 420, 316, 100, 20, 128, 32), nil)
+	eq("pieces: the smallest file is 16", wrongAt(68, 530, 130, 16, 9, 16, 16), nil)
+	eq("pieces: one that both know is laid once, as the game has it", #laid(51) + #laid(52) .. " " .. #laid(61) .. " " .. #laid(62), "0 1 1")
+	eq("pieces: those for the pointer alone are left out", #laid(56) + #laid(66) + #laid(67), 0)
+	ok("pieces: away from the round corners each tile is one texture", #laid(53) == 1 and #laid(54) == 1)
+	local order = {}
+	for _, t in ipairs(f.tiles) do if t:IsVisible() and t.file < 100 then order[#order + 1] = t.file end end
+	eq("pieces: always in one order, after the art", table.concat(order, " "), "54 55 68 61 62 53")
+	ok("pieces: the art under them, in the same tint", f.tiles[1].file > 100 and f.tiles[1].sub == -1 and f.tiles[1].color[1] == 0.78)
+
+	-- the zoom: the room is filled, round the middle of the land (400..756, 60..476)
+	local p = f.panes[1]
+	ok("zoom in: the zone fills the room under its heading", near2(p.x, 0) and near2(p.w, 348) and near2(p.y, 34) and near2(p.h, 330), about(p))
+	ok("zoom in: ... round the middle of its land, not stretched", near2((p.u0 + p.u1) / 2, 578 / 1002) and near2(p.v0, 0) and near2(p.v1, 1) and even(p), about(p))
+	-- who is out of the window
+	W.drivers = {}
+	driver("Inn", 100, "Unknown", { mapID = ISLE, x = 0.5, y = 0.5 })
+	driver("Edge", 100, "Unknown", { mapID = ISLE, x = 401 / 1002, y = 62 / 668 })
+	driver("Out", 100, "Unknown", { mapID = ISLE, x = 0.05, y = 0.5 })
+	M.here = { ISLE, 0.04, 0.5 } redraw()
+	ok("zoom in: a Warlock beside the window has no pin", pinOf("Inn") and pinOf("Edge") and not pinOf("Out"))
+	near("zoom in: ... the others are at their spots", pinOf("Inn"), expect(ISLE, world(ISLE, 0.5, 0.5)))
+	ok("zoom in: nor has your own dot", not f.me:IsVisible())
+	M.here = { ISLE, 0.6, 0.6 } redraw()
+	near("zoom in: which shows inside it", f.me, expect(ISLE, world(ISLE, 0.6, 0.6)))
+	ui.mapPick = "out" redraw()
+	ok("zoom in: a picked one beside the window keeps the card", names() == "Out" and not pinOf("Out"))
+	W.drivers.inn, W.drivers.edge, ui.mapPick = nil, nil, nil redraw()
+	ok("zoom in: with nobody in the window, the line says so", #pins() == 0 and shows("No drivers to Test isle right now"))
+	-- leaving
+	local function left() local n = 0 for i = 51, 99 do n = n + #laid(i) end return n end
+	ui.mapPath = { PLAIN } redraw()
+	ok("pieces: another zone has none of them", left() == 0 and tiles() == 12, left() .. " " .. tiles())
+	ok("pieces: ... and without its own it looks as before", plain(f.panes[1], 364), about(f.panes[1]))
+	ui.mapPath = { ISLE } redraw()
+	ok("pieces: (they are back)", left() > 5)
+	M.click(button("Back"))
+	ok("pieces: nor have the continents, dim as before", left() == 0 and #f.panes == 2 and f.tiles[1].color[1] == 0.5)
+	clean("pieces")
+
+	-- the round corners: land at the map's left end reaches the left one, and at its right end the right one
+	f = zone(ISLE, { ["256:256:0:412"] = "51", ["128:128:300:540"] = "52", ["100:100:20:300"] = "53" })
+	eq("corners: a piece in the left one", wrongAt(51, 0, 412, 256, 256, 256, 256), nil)
+	ok("corners: ... is laid line by line, and only there", #laid(51) == 13 and #laid(52) == 1 and #laid(53) == 1, #laid(51) .. " " .. #laid(52) .. " " .. #laid(53))
+	f = zone(ISLE, { ["256:256:746:412"] = "51" })
+	eq("corners: ... in the right one", wrongAt(51, 746, 412, 256, 256, 256, 256), nil)
+	eq("corners: ... line by line too", #laid(51), 13)
+	clean("corners")
+
+	-- land at the map's edge; wide land
+	f = zone(ISLE, { ["100:200:0:100"] = "51" }) p = f.panes[1]
+	ok("zoom in: land at the map's edge: the window ends with the map", near2(p.u0, 0) and near2(p.w, 348) and near2(p.h, 330) and even(p), about(p))
+	f = zone(ISLE, { ["750:300:100:150"] = "51,52,53,54,55,56" }) p = f.panes[1]
+	local k = p.w / (p.u1 - p.u0) / 1002
+	ok("wide: all of its land shows, with room for a pin round it", (100 - p.u0 * 1002) * k > 10.39 and (p.u1 * 1002 - 850) * k > 10.39, about(p))
+	ok("wide: ... larger than before, not stretched, inside the room", k > 348 / 1002 + 0.01 and even(p) and near2(p.w, 348) and p.h < 330 and near2(p.y - 34, 364 - p.y - p.h), about(p))
+	eq("wide: ... its pieces in place", wrongAt(53, 612, 150, 238, 256, 256, 256), nil)
+	f = zone(ISLE, { ["1000:300:1:150"] = "51,52,53,54,55,56,57,58" })
+	ok("wide: from edge to edge: the size of before", plain(f.panes[1], 364) or near2(f.panes[1].w, 348) and near2(f.panes[1].u0, 0) and near2(f.panes[1].h, 232), about(f.panes[1]))
+	clean("wide")
+
+	-- over a list
+	f = zone(ISLE, { ["300:140:400:200"] = "51, 52" })
+	W.drivers = {}
+	driver("One", 100, "Unknown", { mapID = ISLE, x = 0.5, y = 0.4 }) driver("Two", 200, "Unknown", { mapID = ISLE, x = 0.5, y = 0.4 })
+	redraw() M.click(pinOf("One")) p = f.panes[1]
+	ok("small: a list opens under a zoomed zone", names() == "One, Two" and f.map:GetHeight() == 200)
+	ok("small: ... which fills the lower room", near2(p.x, 0) and near2(p.w, 348) and near2(p.y, 34) and near2(p.h, 166) and even(p) and p.v0 > 0 and near2((p.v0 + p.v1) / 2, 270 / 668), about(p))
+	near("small: ... its pin at its spot", pinOf("One"), expect(ISLE, world(ISLE, 0.5, 0.4)))
+	eq("small: ... and its pieces", wrongAt(52, 656, 200, 44, 140, 64, 256), nil)
+	M.clickAt(onScreen(20, 100))
+	ok("small: a click beside the pin closes it", f.map:GetHeight() == 364 and #rows() == 0)
+	-- the glow and a click in a window that starts inside the map
+	M.maps[9005] = { "Inner town", 3, ISLE, 1, 7600, 7200, 8200, 7800 }
+	pointAt(expect(ISLE, world(9005, 0.5, 0.5)))
+	eq("zoomed: a city in it lights up", tipText() .. " " .. tostring(glowWrong(f.panes[1], 9005)), "Inner town nil")
+	M.clickAt(expect(ISLE, world(9005, 0.2, 0.7)))
+	eq("zoomed: ... and opens", f.panes[1].mapID, 9005)
+	clean("small")
+
+	-- the shipped table: the Barrens
+	start("MAGE") openMap() f = mapPage()
+	M.arts[1413] = 2181
+	ui.mapPath = { 1413 } redraw() p = f.panes[1]
+	local n, off = 0, nil
+	for key, ids in pairs(W.MAP_PIECES[2181]) do
+		n = n + 1
+		local w, h, x, y = key:match("(%d+):(%d+):(%d+):(%d+)")
+		if (x + 0) / 1002 < p.u0 or (x + w) / 1002 > p.u1 or (y + 0) / 668 < p.v0 - 0.0001 or (y + h) / 668 > p.v1 + 0.0001 then off = key end
+		for id in ids:gmatch("%d+") do if #laid(tonumber(id)) == 0 then off = id .. " not laid" end end
+	end
+	ok("the Barrens: its 25 pieces, all in the window", n == 25 and not off, n .. " " .. tostring(off))
+	ok("the Barrens: ... which fills the room", near2(p.w, 348) and near2(p.h, 330) and even(p), about(p))
+	ok("the Barrens: ... with few textures", tiles() < 120, tiles())
+	near("the Barrens: Ratchet's pin", pinOf("Nopos"), expect(1413, world(1413, W.ExactPlace("Ratchet").x, W.ExactPlace("Ratchet").y)))
+	-- the ride's goal, in the window and beside it
+	W.ride = { id = "ride-map", state = "accepted", driver = "Nopos", driverKey = "nopos", addr = "Nopos", dest = "Ratchet", price = 5000, at = M.now }
+	redraw()
+	near("the Barrens: the ride's goal", f.goal, expect(1413, world(1413, W.ExactPlace("Ratchet").x, W.ExactPlace("Ratchet").y)))
+	W.drivers.nopos.raw = { mapID = 1413, x = 0.05, y = 0.4 }
+	W.drivers.nopos.mapID, W.drivers.nopos.x, W.drivers.nopos.y = 1413, 0.05, 0.4
+	redraw()
+	ok("the Barrens: ... hides beside the window", not f.goal:IsVisible())
+	W.ClearRide()
+	clean("the Barrens")
+
+	-- no pieces: nothing changes and nothing fails
+	local function same(name, opts, spoil, pieces, explored)
+		f = zone(PLAIN, pieces, explored, opts)
+		M.arts[ISLE] = 77
+		if spoil then spoil() end
+		ui.mapPath = { ISLE } redraw()
+		ok("no pieces (" .. name .. "): the zone looks as before", plain(f.panes[1], 364) and tiles() == 12, about(f.panes[1]) .. " " .. tiles())
+	end
+	same("none known")
+	same("no functions", { noexplore = true }, function() C_Map.GetMapArtID = nil end, { ["100:100:100:100"] = "51" })
+	same("no table of functions", nil, function() C_MapExplorationInfo = false end)
+	same("an art nobody knows", nil, function() M.arts[ISLE] = 12345 end)
+	same("odd answers", nil, function()
+		C_Map.GetMapArtID = function() return "77" end
+		C_MapExplorationInfo.GetExploredMapTextures = function() return { 5, {}, piece("0:10:5:5", { 1 }), piece("300:10:5:5", { 1 }), { textureWidth = 10, textureHeight = 10, offsetX = 1, offsetY = 1 } } end
+	end)
+	same("no list", nil, function() C_MapExplorationInfo.GetExploredMapTextures = function() return 7 end end)
+	clean("no pieces")
+	same("the functions fail", nil, function() C_Map.GetMapArtID = function() error("x") end C_MapExplorationInfo.GetExploredMapTextures = C_Map.GetMapArtID end)
+	M.errors = {} -- (the game's own, made above)
+	f = zone(ISLE, { ["100:100:100:100"] = "51" }, nil, { noart = true })
+	ok("no art: no pieces either, and no error", tiles() == 0 and f.panes[1].u1 == 1)
+	f = zone(ISLE, { ["100:100:100:100"] = "51" }, nil, { noexplore = true })
+	ok("no explored pieces: those of the table are there", #laid(51) == 1)
+	clean("no art")
+
+	-- exploring
+	f = zone(ISLE, { ["100:100:300:300"] = "51" })
+	local asks, get = 0, C_MapExplorationInfo.GetExploredMapTextures
+	C_MapExplorationInfo.GetExploredMapTextures = function(...) asks = asks + 1 return get(...) end
+	M.run(10)
+	eq("exploring: nothing is asked while nothing changes", asks, 0)
+	M.explored[ISLE] = { piece("100:100:300:300", { 61 }), piece("100:100:600:300", { 62 }) }
+	M.fire("MAP_EXPLORATION_UPDATED") M.fire("MAP_EXPLORATION_UPDATED") M.run(0.5)
+	ok("exploring: the open zone is laid again, once", asks == 1 and #laid(61) == 1 and #laid(62) == 1 and #laid(51) == 0, asks)
+	ok("exploring: ... round its grown land", near2((f.panes[1].u0 + f.panes[1].u1) / 2, 500 / 1002) and f.panes[1] == f.full[1], about(f.panes[1]))
+	UI.SelectTab("Settings") M.run(1) asks = 0
+	M.explored[ISLE] = { piece("100:100:300:300", { 71 }) }
+	M.fire("MAP_EXPLORATION_UPDATED") M.run(5)
+	eq("exploring: nothing while another tab is open", asks, 0)
+	UI.SelectTab("Map") M.run(1)
+	ok("exploring: ... but it is there when the tab is back", asks == 1 and #laid(71) == 1, asks)
+	M.click(button("Back")) asks = 0
+	M.fire("MAP_EXPLORATION_UPDATED") M.run(2)
+	eq("exploring: nothing on the continents", asks, 0)
+	UI.Toggle(false) M.fire("MAP_EXPLORATION_UPDATED") M.run(2)
+	eq("exploring: nor while the window is shut", asks, 0)
+	clean("exploring")
+end
+
+---------------------------------------------------------------------------
 -- The Map tab: the list of those who stand together
 ---------------------------------------------------------------------------
 

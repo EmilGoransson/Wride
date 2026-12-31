@@ -1,6 +1,6 @@
 -- A small WoW client for tests: frames with real rectangles, scripts, a clock, and combat lockdown for protected frames.
 -- local M = dofile("tools/mock.lua"); M.load(dir, toc) -> W; M.login(); M.run(seconds); M.fire(event, ...); M.combat(true | false)
-C_Map, CreateVector2D = nil, nil -- (M.map gives them)
+C_Map, C_MapExplorationInfo, CreateVector2D = nil, nil, nil -- (M.map gives them)
 local M = { frames = {}, errors = {}, blocked = {}, now = 1000, texts = {}, unknown = {} }
 
 -- every error a pcall in the addon catches is kept (the addon itself hides most of them)
@@ -22,7 +22,7 @@ local GUARDED = { Show = 1, Hide = 1, SetShown = 1, SetPoint = 1, ClearAllPoints
 local NOOP = {}
 for name in ([[SetClampedToScreen SetMovable EnableMouse RegisterForDrag RegisterForClicks SetToplevel SetAutoFocus SetMaxLetters SetNumeric EnableMouseWheel
 	HighlightText SetTextInsets SetMultiLine SetCountInvisibleLetters EnableKeyboard SetPropagateKeyboardInput SetJustifyV SetMaxLines SetNonSpaceWrap SetSpacing
-	SetShadowOffset SetShadowColor SetDrawLayer SetHitRectInsets RegisterUnitEvent UnregisterAllEvents SetClipsChildren SetUserPlaced
+	SetShadowOffset SetShadowColor SetHitRectInsets RegisterUnitEvent UnregisterAllEvents SetClipsChildren SetUserPlaced
 	SetDontSavePosition Raise Lower SetIgnoreParentScale SetSnapToPixelGrid SetTexelSnappingBias SetDesaturated LockHighlight UnlockHighlight SetHyperlinksEnabled
 	SetPassThroughButtons SetMouseClickEnabled SetMouseMotionEnabled SetFlattensRenderLayers SetIgnoreParentAlpha]]):gmatch("%S+") do NOOP[name] = function() end end
 
@@ -181,6 +181,7 @@ function Methods.IsMouseEnabled() return true end
 function Methods.StartMoving() end
 function Methods.StopMovingOrSizing() end
 function Methods.CreateTexture(f, name, layer) local t = new("texture", name, f) t.layer = layer return t end
+function Methods.SetDrawLayer(f, layer, sub) f.layer, f.sub = layer, sub end
 function Methods.CreateFontString(f, name, layer) local t = new("font", name, f) t.layer = layer return t end
 function Methods.CreateAnimationGroup() M.animated = true error("animation") end
 function Methods.SetTexture(f, t) f.file = t return true end
@@ -326,7 +327,8 @@ function M.load(dir, toc)
 end
 -- The game's maps. M.maps[id] = { name, mapType, parent, continent, left, right (world y), top, bottom (world x) }, as in the Classic
 -- client tables. opts: getxy (a position answers GetXY only, no x and y fields), noart, noworld (no world positions), nokids, noat,
--- nolight (no highlights)
+-- nolight (no highlights), noexplore (no function for the explored pieces)
+-- M.arts[id]: the map's art ID (none: no pieces are known for it). M.explored[id]: its explored pieces, as the game gives them
 M.maps = {
 	[947] = { "Azeroth", 1, 946 }, [1414] = { "Kalimdor", 2, 947, 1, 17066.6, -19733.2, 12799.9, -11733.3 },
 	[1415] = { "Eastern Kingdoms", 2, 947, 0, 16000, -19199.9, 7466.6, -15999.9 },
@@ -335,6 +337,7 @@ M.maps = {
 	[1434] = { "Stranglethorn Vale", 3, 1415, 0, 2220.8, -4160.4, 1168.75, -3085.4 },
 	[9001] = { "A cave", 5, 1446, 1, -3000, -3300, -8000, -8200 },
 }
+M.arts, M.explored = {}, {}
 function M.map(opts)
 	opts = opts or {}
 	local maps = M.maps
@@ -382,10 +385,12 @@ function M.map(opts)
 			M.asked = M.asked + 1
 			return not opts.noart and maps[id] and { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } or nil
 		end,
+		GetMapArtID = function(id) return M.arts[id] end,
 		GetMapArtLayerTextures = function(id) local t = {} for i = 1, 12 do t[i] = id * 100 + i end return t end,
 		GetBestMapForUnit = function() return M.here and M.here[1] end,
 		GetPlayerMapPosition = function(id) if M.here and M.here[1] == id and M.here[2] then return vec(M.here[2], M.here[3]) end end,
 	}
+	C_MapExplorationInfo = not opts.noexplore and { GetExploredMapTextures = function(id) return M.explored[id] end } or {}
 end
 function M.fire(event, ...)
 	for i = 1, #M.frames do

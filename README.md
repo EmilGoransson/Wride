@@ -46,7 +46,7 @@ To update, delete the old `Wride` folder and put the new one in its place. Your 
 Type `/wride` (or `/wyft`) or click the minimap button. `/wride <place>` searches for a place. You can also set a key in the game's Key Bindings, under Wride. The round button beside the close button asks every Warlock for fresh details.
 
 - **Ride**: search for a place or a Warlock and click Request. Your ride is then followed here, step by step.
-- **Map**: every Warlock on a map of both continents. Point at a zone to see its name and light it up, click it to open it, right-click to go back. Click a pin to see who is there.
+- **Map**: every Warlock on a map of both continents. Point at a zone to see its name and light it up, click it to open it with its roads and towns, right-click to go back. Click a pin to see who is there.
 - **Drive** (Warlocks and their crews): open or close, your place and price, your advert, crew and riders.
 - **Settings**: window size, glass, sounds, minimap button, price limit and automatic whispers.
 
@@ -67,3 +67,5 @@ When your driver opens a trade, Wride shows what to pay. It never puts gold in a
 - Which is based on [Wuber](https://www.curseforge.com/wow/addons/wuber) 2.9.31 by Anita Lift.
 
 All three are under GPL-3.0. See [LICENSE](LICENSE).
+
+- The table of zone map details ([Data/MapPieces.lua](Data/MapPieces.lua)) is from [OpenMap](https://github.com/openmap-world/openmap), Copyright (c) 2026 OpenMap contributors, under the MIT license. Its text is in that file. You don't need OpenMap.

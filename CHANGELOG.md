@@ -6,6 +6,7 @@ Each version's part of this file becomes the text of its release on GitHub.
 
 **New**
 - On the Map tab, the zone under the pointer lights up and a tooltip shows its name
+- An opened zone shows its roads, towns and place names, also where you haven't been, and is zoomed in to fill the map. With a list of Warlocks open under it too, as far as the whole zone still fits
 
 ## 1.1.3
 

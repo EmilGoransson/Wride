@@ -9,6 +9,7 @@
 ## OptionalDeps: OpenMap, Wuber, WyftLight
 ## Category: Transportation
 ## X-Category: Transportation
+## X-Curse-Project-ID: 1920456
 
 Core\Registry.lua
 Locales\deDE.lua
@@ -75,6 +76,7 @@ Net\ChannelScale.lua
 Net\ChannelSpread.lua
 Net\Slots.lua
 Net\Explore.lua
+Data\MapPieces.lua
 Glass\Theme.lua
 Glass\Widgets.lua
 Glass\State.lua

@@ -3,13 +3,17 @@
 --   opens its map, a right click or Back leaves it. A click on a pin shows that Warlock's row under the map; where several stand
 --   together the map shrinks and all of them are listed under it, the cheapest free one marked. Only a row's Request books.
 --   The zone under the pointer glows, and a tip at the pointer has its name.
+--   An opened zone shows its roads, towns and names, explored or not, and is zoomed in to its own land.
 -- API: (none; the page is Window's)
--- Drawing: on events, and once a second while the tab is open (where you stand). The art is laid only when the view changes.
+-- Events: On MAP_EXPLORATION_UPDATED
+-- Drawing: on events, and once a second while the tab is open (where you stand). The art is laid only when the view changes, or when
+--   something new was explored with a zone open.
 --   An OnUpdate runs only while the pointer is on the map (which zone it is on), and asks the game only when the pointer has moved.
 --   Nothing is put on the game's own world map or on the minimap.
--- From: Wuber's UI/Rider/WorldMap.lua (finding the continents, the crop to their land) and HomeMap.lua (the art's tiles)
+-- From: Wuber's UI/Rider/WorldMap.lua (finding the continents, the crop to their land) and HomeMap.lua (the art's tiles);
+--   a zone's pieces as in Blizzard's MapExplorationDataProvider
 local _, W = ...
-W.Module("Glass.Map", { "Glass.Window", "Glass.Ride", "Glass.Secure" })
+W.Module("Glass.Map", { "Data.MapPieces", "Glass.Window", "Glass.Ride", "Glass.Secure" })
 local S, Sec, Win, Ride = W.Mod("Glass.State"), W.Mod("Glass.Secure"), W.Mod("Glass.Window"), W.Mod("Glass.Ride")
 local T, G, UI, ui = W.Theme, W.Glass, W.UI, S.ui
 local call, N = S.call, W.Num
@@ -19,7 +23,8 @@ local CARD, GAP, HEAD, EDGE = 56, 8, 34, 6
 local VIEW = BODY - CARD - GAP -- the map's height
 local SMALL, TITLE = 200, 34 -- ... with a list open; the list's heading, with its gaps
 local STEP, SHOWN = Ride.LOW + 6, 4 -- a row of the list with its gap; how many fit
-local PIN, NEAR = 16, 15 -- pins closer than NEAR share one
+local PIN, NEAR, PICKED = 16, 15, 1.3 -- pins closer than NEAR share one; how much larger the picked one is
+local ROUND = math.ceil(PIN * PICKED / 2) -- the room round an opened zone's land, so a picked pin at its edge is whole
 local NAME, CORNER = 24, 12 -- the room of the continents' names over their maps; the radius of the panel's corners (G.Box)
 -- the game's continent art has a black, ragged edge: these shares of it are never shown
 local RIM = { left = 0.02, right = 0.02, top = 0.02, bottom = 0.01 }
@@ -32,6 +37,7 @@ local COVER = {
 local HOVER = 1 / 15 -- seconds between two looks at where the pointer is
 local GLOW, LAYERS = { 0.16, 0.48, 1.00 }, 3 -- the zone's glow: a deeper blue than the accent, laid so many times (once is too faint to see)
 local TINT, SEA = { 0.50, 0.58, 0.72 }, { 0.15, 0.19, 0.25 } -- the art's (dim and cool, so the pins stand out); the sea where there is none
+local ZONETINT = { 0.78, 0.90, 1.00 } -- an opened zone's: brighter, so its roads and names can be read
 
 ---------------------------------------------------------------------------
 -- The world and the maps
@@ -107,8 +113,51 @@ local function artOf(mapID)
 	return { w = w, h = h, tw = tw, th = th, cols = cols, files = list }
 end
 
+-- The pieces of detail on a zone's art: { { x, y, w, h (in the art's pixels), cols, files } }; none: an empty list. Those the player has
+-- explored come from the game, the rest from Data.MapPieces. They overlap with soft edges, so their order is always the same.
+local function piecesOf(mapID, art)
+	local out, seen = {}, {}
+	local function add(key, x, y, w, h, files)
+		local cols, rows, list = math.ceil(w / art.tw), math.ceil(h / art.th), {}
+		if cols * rows > 64 then return end
+		for i = 1, cols * rows do
+			list[i] = N(files[i])
+			if not list[i] then return end
+		end
+		seen[key] = true
+		out[#out + 1] = { x = x, y = y, w = w, h = h, cols = cols, files = list }
+	end
+	local explored = type(C_MapExplorationInfo) == "table" and W.Plain(call(C_MapExplorationInfo.GetExploredMapTextures, mapID))
+	for _, info in ipairs(type(explored) == "table" and explored or {}) do
+		info = W.Plain(info)
+		if type(info) == "table" then
+			local x, y, w, h, files = N(info.offsetX), N(info.offsetY), N(info.textureWidth), N(info.textureHeight), W.Plain(info.fileDataIDs)
+			if x and y and w and h and w > 0 and h > 0 then
+				local key = ("%d:%d:%d:%d"):format(w, h, x, y)
+				if W.Plain(info.isShownByMouseOver) then seen[key] = true -- (the game shows it only under the pointer)
+				elseif type(files) == "table" and not seen[key] then add(key, x, y, w, h, files) end
+			end
+		end
+	end
+	for key, ids in pairs(W.MAP_PIECES[N(ask("GetMapArtID", mapID)) or 0] or {}) do
+		if not seen[key] then
+			local w, h, x, y = key:match("^(%d+):(%d+):(%d+):(%d+)$")
+			local files = {}
+			for id in ids:gmatch("%d+") do files[#files + 1] = tonumber(id) end
+			add(key, tonumber(x), tonumber(y), tonumber(w), tonumber(h), files)
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.y ~= b.y then return a.y < b.y end
+		if a.x ~= b.x then return a.x < b.x end
+		if a.w ~= b.w then return a.w < b.w end
+		return a.h < b.h
+	end)
+	return out
+end
+
 -- A pane is one map on the panel: { mapID, cont, geo, art, u0, v0, u1, v1 (the part shown), x, y, w, h (where; y down) }; a
--- continent's has its name too
+-- continent's has its name too, a zone's its pieces
 
 -- the part of an axis to show: long, round the middle of from..to, but within low..high
 local function part(from, to, long, low, high)
@@ -156,13 +205,32 @@ local function worldPanes(tall)
 	return panes
 end
 
+-- An opened zone fills the room under its heading, round the middle of its own land; what does not fit is not shown. Its land always
+-- is: a wide zone is zoomed in less. Without pieces the game has not said where its land is, and the whole map shows.
 local function zonePanes(mapID, high)
 	local geo, art = geoOf(mapID), artOf(mapID)
-	local aspect = art and art.w / art.h or 1.5
-	local w = math.min(INNER, (high - HEAD) * aspect)
+	local aspect, room = art and art.w / art.h or 1.5, high - HEAD
+	local w = math.min(INNER, room * aspect)
 	local h = w / aspect
-	return { { mapID = mapID, cont = geo and geo.cont, geo = geo, art = art, u0 = 0, v0 = 0, u1 = 1, v1 = 1,
-		x = (INNER - w) / 2, y = HEAD + (high - HEAD - h) / 2, w = w, h = h } }
+	local p = { mapID = mapID, cont = geo and geo.cont, geo = geo, art = art, pieces = art and piecesOf(mapID, art) or {}, u0 = 0, v0 = 0, u1 = 1, v1 = 1 }
+	if #p.pieces > 0 then
+		local x0, y0, x1, y1 = art.w, art.h, 0, 0
+		local function take(l, t, r, b) x0, y0, x1, y1 = math.min(x0, l), math.min(y0, t), math.max(x1, r), math.max(y1, b) end
+		for _, piece in ipairs(p.pieces) do take(piece.x, piece.y, piece.x + piece.w, piece.y + piece.h) end
+		for _, place in ipairs(W.PLACES) do -- (a pin may stand there, should it lie outside the pieces)
+			if place.mapID == mapID then take(place.x * art.w, place.y * art.h, place.x * art.w, place.y * art.h) end
+		end
+		local more = ROUND / (w / art.w) -- (in the art's pixels, at the smallest scale there is)
+		x0, y0, x1, y1 = math.max(0, x0 - more), math.max(0, y0 - more), math.min(art.w, x1 + more), math.min(art.h, y1 + more)
+		if x1 > x0 and y1 > y0 then
+			local s = math.min(math.max(INNER / art.w, room / art.h), INNER / (x1 - x0), room / (y1 - y0))
+			w, h = math.min(INNER, art.w * s), math.min(room, art.h * s)
+			p.u0, p.u1 = part(x0 / art.w, x1 / art.w, w / s / art.w, 0, 1)
+			p.v0, p.v1 = part(y0 / art.h, y1 / art.h, h / s / art.h, 0, 1)
+		end
+	end
+	p.x, p.y, p.w, p.h = (INNER - w) / 2, HEAD + (room - h) / 2, w, h
+	return { p }
 end
 
 ---------------------------------------------------------------------------
@@ -265,18 +333,18 @@ end
 -- Drawing
 ---------------------------------------------------------------------------
 
--- one piece of the picture: a file (none: plain sea), where on the panel, and its texture's edges
-local function layTile(f, n, over, file, x, y, w, h, l, r, t, b)
+-- one piece of the picture: a file with its tint (none: plain sea), where on the panel, and its texture's edges. over: above the others
+local function layTile(f, n, over, file, tint, x, y, w, h, l, r, t, b)
 	local tile = f.tiles[n]
 	if not tile then
-		tile = f.map:CreateTexture(nil, "BORDER", nil, 0) -- (under the panel's bright rim)
+		tile = f.map:CreateTexture(nil, "BORDER", nil, -1) -- (under the panel's bright rim)
 		f.tiles[n] = tile
 	end
-	tile:SetDrawLayer("BORDER", over and 1 or 0)
+	tile:SetDrawLayer("BORDER", over and 0 or -1) -- (the rim is on 1)
 	if file then
 		tile:SetTexture(file)
 		tile:SetTexCoord(l, r, t, b)
-		tile:SetVertexColor(TINT[1], TINT[2], TINT[3])
+		tile:SetVertexColor(tint[1], tint[2], tint[3])
 	else
 		tile:SetColorTexture(SEA[1], SEA[2], SEA[3])
 		tile:SetVertexColor(1, 1, 1)
@@ -297,39 +365,68 @@ local function bands(high)
 	return list
 end
 
+-- Cuts a picture at left, top, right, bottom of the panel to a part of it (x0, y0, x1, y1) and to its round corners, and gives what is
+-- left to lay(l, t, r, b): in one, or line by line where it reaches a round corner
+local function cut(rows, left, top, right, bottom, x0, y0, x1, y1, lay)
+	left, top, right, bottom = math.max(left, x0), math.max(top, y0), math.min(right, x1), math.min(bottom, y1)
+	if right - left <= 0.01 or bottom - top <= 0.01 then return end
+	if bottom <= rows[1][2] or (left >= CORNER and right <= INNER - CORNER) then lay(left, top, right, bottom) return end
+	for _, band in ipairs(rows) do
+		local l, t, r, b = math.max(left, band[3]), math.max(top, band[1]), math.min(right, INNER - band[3]), math.min(bottom, band[2])
+		if r - l > 0.01 and b - t > 0.01 then lay(l, t, r, b) end
+	end
+end
+
+-- the size of the file that holds a piece's last, partial tile: the smallest power of two (from 16) it fits in
+local function fileSize(pixels, tile)
+	if pixels >= tile then return tile end
+	local size = 16
+	while size < pixels do size = size * 2 end
+	return size
+end
+
 -- Lays the panes: each tile of the art (without art: the sea) cut to the part of the map that shows, to the map itself (its last
--- tiles are partly empty) and to the panel's round corners.
+-- tiles are partly empty) and to the panel's round corners. A zone's pieces go over them.
 local function layArt(f)
 	local n, rows = 0, bands(f.high)
 	for _, p in ipairs(f.panes) do
-		local a = p.art or (p.name and { w = 1, h = 1, tw = 1, th = 1, cols = 1, files = { false } })
+		local a, right, bottom = p.art, p.x + p.w, p.y + p.h
 		if a then
-			local art = p.art ~= nil
+			local tint = p.name and TINT or ZONETINT
 			local kx, ky = p.w / (p.u1 - p.u0) / a.w, p.h / (p.v1 - p.v0) / a.h -- panel units for one of the art's pixels
+			-- a file at x, y of the art, both in its pixels; w x h of the file's own fw x fh are used. Only within x0..x1, y0..y1 of the panel
+			local function draw(file, over, x, y, w, h, fw, fh, x0, y0, x1, y1)
+				local left, top = p.x + (x - p.u0 * a.w) * kx, p.y + (y - p.v0 * a.h) * ky
+				cut(rows, left, top, left + w * kx, top + h * ky, x0, y0, x1, y1, function(l, t, r, b)
+					n = n + 1
+					layTile(f, n, over, file, tint, l, t, r - l, b - t,
+						math.max(0, (l - left) / kx / fw), math.min(1, (r - left) / kx / fw), math.max(0, (t - top) / ky / fh), math.min(1, (b - top) / ky / fh))
+				end)
+			end
 			-- the art within x0..x1, y0..y1 of the panel, moved down by so many of its pixels
 			local function lay(x0, y0, x1, y1, down, over)
 				for i, file in ipairs(a.files) do
 					local tx, ty = (i - 1) % a.cols * a.tw, math.floor((i - 1) / a.cols) * a.th
-					-- the tile on the panel, before it is cut
-					local left, top = p.x + (tx - p.u0 * a.w) * kx, p.y + (ty + down - p.v0 * a.h) * ky
-					local right, bottom = left + math.min(a.tw, a.w - tx) * kx, top + math.min(a.th, a.h - ty) * ky
-					if not art then left, top, right, bottom = x0, y0, x1, y1 end
-					for _, band in ipairs(rows) do
-						local l, r = math.max(left, x0, band[3]), math.min(right, x1, INNER - band[3])
-						local t, b = math.max(top, y0, band[1]), math.min(bottom, y1, band[2])
-						if r - l > 0.01 and b - t > 0.01 then
-							n = n + 1
-							layTile(f, n, over, art and file or nil, l, t, r - l, b - t,
-								math.max(0, (l - left) / kx / a.tw), math.min(1, (r - left) / kx / a.tw), math.max(0, (t - top) / ky / a.th), math.min(1, (b - top) / ky / a.th))
-						end
-					end
+					draw(file, over, tx, ty + down, math.min(a.tw, a.w - tx), math.min(a.th, a.h - ty), a.tw, a.th, x0, y0, x1, y1)
 				end
 			end
-			lay(p.x, p.y, p.x + p.w, p.y + p.h, 0)
-			for _, c in ipairs(art and p.name and COVER[p.cont] or {}) do
+			lay(p.x, p.y, right, bottom, 0)
+			for _, c in ipairs(p.name and COVER[p.cont] or {}) do
 				lay(math.max(p.x, p.x + (c[1] - p.u0) * a.w * kx), math.max(p.y, p.y + (c[2] - p.v0) * a.h * ky),
-					math.min(p.x + p.w, p.x + (c[3] - p.u0) * a.w * kx), math.min(p.y + p.h, p.y + (c[4] - p.v0) * a.h * ky), (c[2] - c[5]) * a.h, true)
+					math.min(right, p.x + (c[3] - p.u0) * a.w * kx), math.min(bottom, p.y + (c[4] - p.v0) * a.h * ky), (c[2] - c[5]) * a.h, true)
 			end
+			for _, piece in ipairs(p.pieces or {}) do
+				for i, file in ipairs(piece.files) do
+					local tx, ty = (i - 1) % piece.cols * a.tw, math.floor((i - 1) / piece.cols) * a.th
+					local w, h = math.min(a.tw, piece.w - tx), math.min(a.th, piece.h - ty)
+					draw(file, true, piece.x + tx, piece.y + ty, w, h, fileSize(w, a.tw), fileSize(h, a.th), p.x, p.y, right, bottom)
+				end
+			end
+		elseif p.name then
+			cut(rows, p.x, p.y, right, bottom, p.x, p.y, right, bottom, function(l, t, r, b)
+				n = n + 1
+				layTile(f, n, false, nil, nil, l, t, r - l, b - t)
+			end)
 		end
 	end
 	for i = n + 1, #f.tiles do f.tiles[i]:Hide() end
@@ -372,30 +469,26 @@ local function layGlow(f, p, g)
 	local kx, ky = p.w / (p.u1 - p.u0), p.h / (p.v1 - p.v0) -- the whole map's size on the panel
 	local left, top, w, h = p.x + (g.x - p.u0) * kx, p.y + (g.y - p.v0) * ky, g.w * kx, g.h * ky
 	local n = 0
-	for _, band in ipairs(bands(f.high)) do
-		local x0, x1 = math.max(left, p.x, band[3]), math.min(left + w, p.x + p.w, INNER - band[3])
-		local y0, y1 = math.max(top, p.y, band[1]), math.min(top + h, p.y + p.h, band[2])
-		if x1 - x0 > 0.01 and y1 - y0 > 0.01 then
-			for _ = 1, LAYERS do
-				n = n + 1
-				local piece = f.glow[n]
-				if not piece then
-					piece = f.map:CreateTexture(nil, "ARTWORK") -- (over the art; the pins are frames of their own, above it)
-					piece:SetBlendMode("ADD")
-					f.glow[n] = piece
-				end
-				piece:SetTexture(g.file, nil, nil, "TRILINEAR")
-				call(piece.SetDesaturated, piece, true) -- (the art has a colour of its own)
-				piece:SetVertexColor(GLOW[1], GLOW[2], GLOW[3])
-				piece:SetTexCoord(g.l + (x0 - left) / w * (g.r - g.l), g.l + (x1 - left) / w * (g.r - g.l),
-					g.t + (y0 - top) / h * (g.b - g.t), g.t + (y1 - top) / h * (g.b - g.t))
-				piece:SetSize(x1 - x0, y1 - y0)
-				piece:ClearAllPoints()
-				piece:SetPoint("TOPLEFT", f.map, "TOPLEFT", x0, -y0)
-				piece:Show()
+	cut(bands(f.high), left, top, left + w, top + h, p.x, p.y, p.x + p.w, p.y + p.h, function(x0, y0, x1, y1)
+		for _ = 1, LAYERS do
+			n = n + 1
+			local piece = f.glow[n]
+			if not piece then
+				piece = f.map:CreateTexture(nil, "ARTWORK") -- (over the art; the pins are frames of their own, above it)
+				piece:SetBlendMode("ADD")
+				f.glow[n] = piece
 			end
+			piece:SetTexture(g.file, nil, nil, "TRILINEAR")
+			call(piece.SetDesaturated, piece, true) -- (the art has a colour of its own)
+			piece:SetVertexColor(GLOW[1], GLOW[2], GLOW[3])
+			piece:SetTexCoord(g.l + (x0 - left) / w * (g.r - g.l), g.l + (x1 - left) / w * (g.r - g.l),
+				g.t + (y0 - top) / h * (g.b - g.t), g.t + (y1 - top) / h * (g.b - g.t))
+			piece:SetSize(x1 - x0, y1 - y0)
+			piece:ClearAllPoints()
+			piece:SetPoint("TOPLEFT", f.map, "TOPLEFT", x0, -y0)
+			piece:Show()
 		end
-	end
+	end)
 	for i = n + 1, #f.glow do f.glow[i]:Hide() end
 end
 
@@ -469,13 +562,20 @@ end
 
 -- opens the view ui.mapPath names. full: its panes at full size, where it is decided who shares a pin
 local function openView(f, mapID)
-	f.view, f.opens = mapID, ui.opens
+	f.view, f.opens, f.stale = mapID, ui.opens, nil
 	f.full = mapID and zonePanes(mapID, VIEW) or worldPanes(VIEW)
 	f.ranks, f.ranked = {}, 0
 	layView(f, VIEW)
 	local info = mapInfo(mapID)
 	f.title:SetText(info and W.Str(info.name) or "")
 	f.back:SetShown(mapID ~= nil)
+end
+
+-- lays the open zone again: the player has explored some more
+local function relay(f)
+	f.stale = nil
+	f.full = zonePanes(f.view, VIEW)
+	layView(f, f.high)
 end
 
 -- a still round mark on the map
@@ -627,13 +727,14 @@ local function drawPins(f, groups, open)
 		end
 		b.surface:SetColor(STATE[g.list[1].state], g.spot.rough and 0.6 or 1) -- (paler: only the place is known)
 		b.surface.rim:SetColor(picked and "white" or "ink", 1)
-		b:SetScale(picked and 1.3 or 1)
+		local size = picked and PICKED or 1
+		b:SetScale(size)
 		b:SetFrameLevel(f.map:GetFrameLevel() + (picked and 7 or 4)) -- (above its neighbours and their Danger marks)
 		b.count:SetText(#g.list > 1 and #g.list or "")
 		b.danger:SetShown(danger)
 		local x, y = onPanel(f.panes, g.spot)
-		if x then put(b, f, x / (picked and 1.3 or 1), y / (picked and 1.3 or 1))
-		else b:Hide() end -- (at the rim of the full map: the small one, over a list, may not reach as far)
+		if x then put(b, f, x / size, y / size)
+		else b:Hide() end -- (at the rim of the full map, or beside an opened zone: the small one, over a list, may not reach as far)
 	end
 	for i = #groups + 1, #f.pins do f.pins[i]:Hide() end
 end
@@ -680,7 +781,7 @@ local function drawMap(f)
 	if f.view ~= view or f.opens ~= ui.opens then
 		ui.mapSpot = nil -- (other pins on another map)
 		openView(f, view)
-	end
+	elseif f.stale then relay(f) end
 
 	local all, pick = UI.Drivers(), nil
 	ui.listEmpty = #all == 0
@@ -736,8 +837,16 @@ local function buildList(f)
 	return l
 end
 
+local page -- the Map tab's frame, once it was opened
+W.On("MAP_EXPLORATION_UPDATED", function()
+	if not (page and page.view) then return end
+	page.stale = true -- (laid again when the zone is next drawn)
+	if page:IsVisible() then UI.Refresh() end
+end)
+
 Win.Page("Map", function(body)
 	local f = CreateFrame("Frame", nil, body)
+	page = f
 	f:SetAllPoints(body)
 	f.tiles, f.glow, f.pins, f.names = {}, {}, {}, {}
 	f.map = G.Box(f, INNER, VIEW, "Button")
