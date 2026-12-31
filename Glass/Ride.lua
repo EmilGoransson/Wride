@@ -105,7 +105,7 @@ end
 -- what there is to know of a driver, as a tip on owner; lines: said first
 function Mod.Tip(owner, d, lines)
 	lines = lines or {}
-	if titled(d) then lines[#lines + 1] = { d.service, "white" } end
+	if titled(d) then lines[#lines + 1] = { d.service, "text" } end
 	local level, secs = UI.DangerOf(d)
 	local head, body = UI.DangerLine(level, secs, d.short)
 	if head then lines[#lines + 1] = { head .. ". " .. body, "red" } end
@@ -124,12 +124,12 @@ local STATE = 92 -- the most room of a tag's words
 local function newRow(body, low)
 	local r = G.Box(body, INNER, low and LOW or ROW)
 	r.low = low
-	r.name = T.Text(r, "body", "white", "LEFT", "medium")
+	r.name = T.Text(r, "body", "text", "LEFT", "medium")
 	r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -10)
 	T.Fit(r.name, 170)
 	r.danger = CreateFrame("Frame", nil, r)
 	r.danger:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 12, 9)
-	r.danger.text = T.Text(r.danger, "caption", "white", "CENTER", "medium")
+	r.danger.text = T.Text(r.danger, "caption", "text", "CENTER", "medium")
 	r.danger.text:SetPoint("CENTER")
 	r.danger.text:SetText(W.L["Danger"])
 	r.dangerWide = math.max(40, math.ceil(W.Num(r.danger.text:GetStringWidth()) or 40) + 12)
@@ -137,7 +137,7 @@ local function newRow(body, low)
 	T.Surface(r.danger, "red", 0.55, 8, true)
 	r.place = T.Text(r, "sub", "muted", "LEFT", "regular")
 	T.Fit(r.place, 170)
-	r.price = T.Text(r, "body", "white", "RIGHT", "bold")
+	r.price = T.Text(r, "body", "text", "RIGHT", "bold")
 	T.Fit(r.price, 66)
 	r.tag = CreateFrame("Frame", nil, r)
 	r.tag:SetSize(60, 16)
@@ -218,7 +218,7 @@ end
 -- dim: nobody can have that price now
 local function drawPrice(r, copper, words, dim)
 	r.price:SetText(words or money(copper))
-	r.price:SetTextColor(T.RGB(copper <= 0 and "accent" or "white", dim and 0.6 or 1))
+	T.Colour(r.price, copper <= 0 and "accent" or "text", dim and 0.6 or 1)
 end
 
 -- cheapest, place: a low row only (whether it is marked so, whether it tells the place)
@@ -479,17 +479,17 @@ local function buildActive(body)
 	f:SetAllPoints(body)
 	local card = G.Box(f, INNER, 64)
 	card:SetPoint("TOPLEFT")
-	f.driver = T.Text(card, "heading", "white", "LEFT", "medium")
+	f.driver = T.Text(card, "heading", "text", "LEFT", "medium")
 	f.driver:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
 	T.Fit(f.driver, 220)
 	f.place = T.Text(card, "sub", "muted", "LEFT", "regular")
 	f.place:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 14, 12)
 	T.Fit(f.place, 220)
-	f.price = T.Text(card, "heading", "white", "RIGHT", "bold")
+	f.price = T.Text(card, "heading", "text", "RIGHT", "bold")
 	f.price:SetPoint("RIGHT", card, "RIGHT", -14, 0)
 	T.Fit(f.price, 92)
 
-	f.title = T.Text(f, "display", "white", "CENTER", "bold")
+	f.title = T.Text(f, "display", "text", "CENTER", "bold")
 	f.title:SetPoint("TOP", f, "TOP", 0, -112)
 	T.Fit(f.title, INNER, 14)
 	f.line = T.Text(f, "body", "muted", "CENTER", "regular")

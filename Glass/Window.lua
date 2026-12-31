@@ -223,7 +223,7 @@ function Mod.AskDrivers()
 	return ok == true
 end
 
--- the round button that asks them, at one place on every tab; its swirl is blue while the answers come in
+-- the round button that asks them, at one place on every tab; its swirl has the accent's colour while the answers come in
 local function newRefresh(win)
 	local asked = 0
 	local b = G.Round(win, BUTTON, "swirl", 18, "white", 0.1, function(b)
@@ -368,6 +368,10 @@ end
 W.Listen("SETTINGS", function(key)
 	if key == "scale" then UI.ApplyScale() end
 	if key == "glass" then T.ApplyGlass() end
+	if key == "theme" then
+		T.ApplyTheme()
+		UI.RefreshNow() -- (the map lays its picture anew; nothing keeps the old colours for a moment)
+	end
 	if key == "minimapHidden" then UI.SyncMinimap() end
 	UI.Refresh()
 end)

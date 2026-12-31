@@ -3,11 +3,12 @@
 --   opens its map, a right click or Back leaves it. A click on a pin shows that Warlock's row under the map; where several stand
 --   together the map shrinks and all of them are listed under it, the cheapest free one marked. Only a row's Request books.
 --   The zone under the pointer glows, and a tip at the pointer has its name.
+--   The art's tint and the glow are the colour theme's (T.theme.map).
 --   An opened zone shows its roads, towns and names, explored or not, and is zoomed in to its own land.
 -- API: (none; the page is Window's)
 -- Events: On MAP_EXPLORATION_UPDATED
--- Drawing: on events, and once a second while the tab is open (where you stand). The art is laid only when the view changes, or when
---   something new was explored with a zone open.
+-- Drawing: on events, and once a second while the tab is open (where you stand). The art is laid only when the view changes, when
+--   something new was explored with a zone open, or when another theme was chosen.
 --   An OnUpdate runs only while the pointer is on the map (which zone it is on), and asks the game only when the pointer has moved.
 --   Nothing is put on the game's own world map or on the minimap.
 -- From: Wuber's UI/Rider/WorldMap.lua (finding the continents, the crop to their land) and HomeMap.lua (the art's tiles);
@@ -35,9 +36,7 @@ local COVER = {
 	[0] = { { 0, 0.945, 0.345, 0.9655, 0.905 }, { 0.608, 0.945, 1, 0.9655, 0.905 }, { 0, 0.9655, 0.55, 1, 0.02 }, { 0.55, 0.9655, 1, 1, 0.905 } },
 }
 local HOVER = 1 / 15 -- seconds between two looks at where the pointer is
-local GLOW, LAYERS = { 0.16, 0.48, 1.00 }, 3 -- the zone's glow: a deeper blue than the accent, laid so many times (once is too faint to see)
-local TINT, SEA = { 0.50, 0.58, 0.72 }, { 0.15, 0.19, 0.25 } -- the art's (dim and cool, so the pins stand out); the sea where there is none
-local ZONETINT = { 0.78, 0.90, 1.00 } -- an opened zone's: brighter, so its roads and names can be read
+local LAYERS = 3 -- the zone's glow is laid so many times (once is too faint to see)
 
 ---------------------------------------------------------------------------
 -- The world and the maps
@@ -333,9 +332,9 @@ end
 -- Drawing
 ---------------------------------------------------------------------------
 
--- one piece of the picture: a file with its tint (none: plain sea), where on the panel, and its texture's edges. over: above the others
+-- one piece of the picture: a file with its tint (no file: plain sea), where on the panel, and its texture's edges. over: above the others
 local function layTile(f, n, over, file, tint, x, y, w, h, l, r, t, b)
-	local tile = f.tiles[n]
+	local tile, art = f.tiles[n], T.theme.map
 	if not tile then
 		tile = f.map:CreateTexture(nil, "BORDER", nil, -1) -- (under the panel's bright rim)
 		f.tiles[n] = tile
@@ -346,10 +345,10 @@ local function layTile(f, n, over, file, tint, x, y, w, h, l, r, t, b)
 		tile:SetTexCoord(l, r, t, b)
 		tile:SetVertexColor(tint[1], tint[2], tint[3])
 	else
-		tile:SetColorTexture(SEA[1], SEA[2], SEA[3])
+		tile:SetColorTexture(art.sea[1], art.sea[2], art.sea[3])
 		tile:SetVertexColor(1, 1, 1)
 	end
-	call(tile.SetDesaturated, tile, file ~= nil)
+	call(tile.SetDesaturated, tile, file ~= nil and not art.own)
 	tile:SetSize(w, h)
 	tile:ClearAllPoints()
 	tile:SetPoint("TOPLEFT", f.map, "TOPLEFT", x, -y)
@@ -388,11 +387,13 @@ end
 -- Lays the panes: each tile of the art (without art: the sea) cut to the part of the map that shows, to the map itself (its last
 -- tiles are partly empty) and to the panel's round corners. A zone's pieces go over them.
 local function layArt(f)
-	local n, rows = 0, bands(f.high)
+	local n, rows, theme = 0, bands(f.high), T.theme
+	f.theme = theme
+	f.me.ring:SetShown(theme.ring == true)
 	for _, p in ipairs(f.panes) do
 		local a, right, bottom = p.art, p.x + p.w, p.y + p.h
 		if a then
-			local tint = p.name and TINT or ZONETINT
+			local tint = p.name and theme.map.tint or theme.map.zone
 			local kx, ky = p.w / (p.u1 - p.u0) / a.w, p.h / (p.v1 - p.v0) / a.h -- panel units for one of the art's pixels
 			-- a file at x, y of the art, both in its pixels; w x h of the file's own fw x fh are used. Only within x0..x1, y0..y1 of the panel
 			local function draw(file, over, x, y, w, h, fw, fh, x0, y0, x1, y1)
@@ -468,7 +469,7 @@ local function layGlow(f, p, g)
 	f.lit = lit
 	local kx, ky = p.w / (p.u1 - p.u0), p.h / (p.v1 - p.v0) -- the whole map's size on the panel
 	local left, top, w, h = p.x + (g.x - p.u0) * kx, p.y + (g.y - p.v0) * ky, g.w * kx, g.h * ky
-	local n = 0
+	local n, glow = 0, T.theme.map.glow
 	cut(bands(f.high), left, top, left + w, top + h, p.x, p.y, p.x + p.w, p.y + p.h, function(x0, y0, x1, y1)
 		for _ = 1, LAYERS do
 			n = n + 1
@@ -480,7 +481,7 @@ local function layGlow(f, p, g)
 			end
 			piece:SetTexture(g.file, nil, nil, "TRILINEAR")
 			call(piece.SetDesaturated, piece, true) -- (the art has a colour of its own)
-			piece:SetVertexColor(GLOW[1], GLOW[2], GLOW[3])
+			piece:SetVertexColor(glow[1], glow[2], glow[3])
 			piece:SetTexCoord(g.l + (x0 - left) / w * (g.r - g.l), g.l + (x1 - left) / w * (g.r - g.l),
 				g.t + (y0 - top) / h * (g.b - g.t), g.t + (y1 - top) / h * (g.b - g.t))
 			piece:SetSize(x1 - x0, y1 - y0)
@@ -616,11 +617,11 @@ end
 local function pinTip(pin)
 	local list = pin.list
 	if #list == 1 then
-		Ride.Tip(pin, list[1], { { W.PlaceLabel(list[1].dest), "white" }, { S.money(Sec.FareOf(list[1])), "accent" } })
+		Ride.Tip(pin, list[1], { { W.PlaceLabel(list[1].dest), "text" }, { S.money(Sec.FareOf(list[1])), "accent" } })
 		return
 	end
 	local lines, place, _, low = {}, placeOf(list), cheapest(list)
-	if place then lines[1] = { place, "white" } end
+	if place then lines[1] = { place, "text" } end
 	if low then lines[#lines + 1] = { W.Lf("from %s", S.money(low)), "accent" } end
 	for _, d in ipairs(list) do
 		if UI.DangerOf(d) > 0 then lines[#lines + 1] = { W.L["Danger at the landing spot"], "red" } break end
@@ -649,7 +650,7 @@ local function pinClick(pin, button)
 end
 
 local function newPin(f)
-	local b = dot(f, PIN, 4, "accent", 1, "Button")
+	local b = dot(f, PIN, 4, "pin", 1, "Button")
 	b.count = T.Text(b, "caption", "ink", "CENTER", "bold")
 	b.count:SetPoint("CENTER")
 	b.danger = CreateFrame("Frame", nil, b)
@@ -663,7 +664,7 @@ local function newPin(f)
 	return b
 end
 
-local STATE = { open = "accent", busy = "red", paused = "muted" }
+local STATE = { open = "pin", busy = "red", paused = "rest" }
 
 -- The Warlocks in the view, those who stand together under one pin: { x, y (at full size), spot (its first one's), list }. The list's
 -- order (cheapest free first) holds in each. Who shares a pin is decided on the full-size map and in the order they came into the
@@ -782,6 +783,10 @@ local function drawMap(f)
 		ui.mapSpot = nil -- (other pins on another map)
 		openView(f, view)
 	elseif f.stale then relay(f) end
+	if f.theme ~= T.theme then -- (another one was chosen since)
+		unhover(f)
+		layArt(f)
+	end
 
 	local all, pick = UI.Drivers(), nil
 	ui.listEmpty = #all == 0
@@ -816,7 +821,7 @@ local function drawMap(f)
 		else line = W.L["Pick a driver"] end
 	end
 	f.line:SetText(line)
-	f.line:SetTextColor(T.RGB(riding and "accent" or "muted"))
+	T.Colour(f.line, riding and "accent" or "muted")
 	return true
 end
 
@@ -858,21 +863,26 @@ Win.Page("Map", function(body)
 	G.Script(f.map, "OnHide", function() stopHover(f) end)
 	f.back = G.Button(f.map, 72, 24, "plain", W.L["Back"], back)
 	f.back:SetPoint("TOPLEFT", f.map, "TOPLEFT", EDGE, -5)
-	f.title = T.Text(f.map, "body", "white", "CENTER", "medium")
+	f.title = T.Text(f.map, "body", "text", "CENTER", "medium")
 	f.title:SetPoint("CENTER", f.map, "TOP", 0, -17)
 	T.Fit(f.title, INNER - 2 * (72 + EDGE * 2))
 	for i in ipairs(ORDER) do
-		f.names[i] = T.Text(f.map, "sub", "white", "CENTER", "medium")
+		f.names[i] = T.Text(f.map, "sub", "text", "CENTER", "medium")
 	end
 	f.bar = f.map:CreateTexture(nil, "BORDER", nil, 2)
 	f.bar:SetColorTexture(1, 1, 1, 0.3)
 	f.bar:SetWidth(2)
 	f.bar:SetPoint("TOPLEFT", f.map, "TOPLEFT", INNER / 2 - 1, -1)
 	f.bar:SetPoint("BOTTOMLEFT", f.map, "BOTTOMLEFT", INNER / 2 - 1, 1)
-	f.goal = dot(f, 34, 1, "accent", 0.35)
-	f.goal.surface.rim:SetColor("accent", 1)
-	f.me = dot(f, 10, 2, "white", 1)
+	f.goal = dot(f, 34, 1, "pin", 0.35) -- (on the map, so in the pins' colour)
+	f.goal.surface.rim:SetColor("pin", 1)
+	f.me = dot(f, 10, 3, "white", 1)
 	f.me.surface.rim:SetColor("ink", 1)
+	f.me.ring = CreateFrame("Frame", nil, f.me) -- a dark ring round it, where the pins are nearly white too (theme.ring)
+	f.me.ring:SetSize(18, 18)
+	f.me.ring:SetPoint("CENTER")
+	f.me.ring:SetFrameLevel(f.map:GetFrameLevel() + 2)
+	T.Surface(f.me.ring, "ink", 1, 9).rim:SetColor("white", 1)
 	f.card = Ride.NewRow(f)
 	f.card:SetPoint("BOTTOMLEFT")
 	f.list = buildList(f)

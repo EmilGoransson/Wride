@@ -784,7 +784,7 @@ W.DEFAULTS = {
 	askRemoved = true,      -- "Ask to keep a note when I am removed after a summon" (Warlocks only; a later step)
 	streamMark = false,     -- (2.7.2) "Streaming: login cover marker": a tiny block drawn while in the world, for the Streamer Kit's login cover (UI.StreamMark); off by default
 	streamHide = false,     -- (2.7.1) "Streaming: hide names": Wride's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); display only, off by default
-	theme = "classic",      -- window theme: "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean" or "rose" (Theme.Tokens)
+	theme = "blue",         -- "Colours": "blue", "forever", "violet" or "moon" (Glass/Theme.lua, T.THEMES)
 	glass = 20,             -- (2.9.1) "Glass": 0..60 percent of a living skin's backdrop through the cards' fills (T.GlassPercent); none in other looks
 }
 
@@ -1010,9 +1010,8 @@ local function fill(db, defaults)
 end
 
 local FX_LEVELS = { full = true, light = true, off = true }
-local THEME_IDS = { classic = true, daylight = true, night = true, fel = true, ember = true, contrast = true, parchment = true, ocean = true, rose = true,
-	-- the living skins (Theme/Skins/*): a saved choice is kept even when this window loaded without the skin files (a /reload with the old file list); T.ThemeId shows classic until they load
-	arcane_plasma = true, fel_fire = true, liquid_gold = true, molten = true, frost = true, shadow = true, daylight_deluxe = true, midnight_neon = true, colorblind_safe = true }
+-- (T.THEMES of Glass/Theme.lua; any other value, as Wuber's own themes, becomes the default)
+local THEME_IDS = { blue = true, forever = true, violet = true, moon = true }
 
 -- saved lifetime totals that W.Stats and W.AddTrip can use: the table with its drivers and places tables
 local function totalsUsable(t)
@@ -1081,7 +1080,7 @@ function W.InitDB()
 	end
 	if type(db.advertOnline) ~= "boolean" then db.advertOnline = true end
 	if not FX_LEVELS[db.fx] then db.fx = "full" end
-	if not THEME_IDS[db.theme] then db.theme = "classic" end
+	if not THEME_IDS[db.theme] then db.theme = "blue" end
 	if type(db.plates) ~= "boolean" then db.plates = true end
 	if type(db.ballerShades) ~= "boolean" then db.ballerShades = true end
 	if type(db.ballerOthers) ~= "boolean" then db.ballerOthers = true end

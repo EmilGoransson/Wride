@@ -642,14 +642,14 @@ local function tooltip(self)
 	local lines = {}
 	local fullSub = subWords(plan) or plan.sub
 	if type(fullSub) == "string" and fullSub ~= "" then
-		lines[#lines + 1] = { fullSub, "white" }
+		lines[#lines + 1] = { fullSub, "text" }
 	end
 	if plan.say then
-		lines[#lines + 1] = { W.Lf("A click %s.", plan.say), "white" }
+		lines[#lines + 1] = { W.Lf("A click %s.", plan.say), "text" }
 	elseif plan.type == "click" then
-		lines[#lines + 1] = { W.L["A click presses Trade in the trade window."], "white" }
+		lines[#lines + 1] = { W.L["A click presses Trade in the trade window."], "text" }
 	else
-		lines[#lines + 1] = { W.L["Nothing to click right now: the button says what comes next."], "white" }
+		lines[#lines + 1] = { W.L["Nothing to click right now: the button says what comes next."], "text" }
 	end
 	local key = btnDB().key
 	lines[#lines + 1] = (key and (W.Lf("Your key %s clicks it too.", key) .. " ") or "") .. W.L["Shift-drag moves it when it floats."]
@@ -675,8 +675,8 @@ local function skinButton(b)
 	local light = b:CreateTexture(nil, "HIGHLIGHT")
 	light:SetAllPoints(b)
 	light:SetColorTexture(1, 1, 1, 0.05)
-	b.title = T.Text(b, "display", "white", "LEFT", "bold")
-	b.sub = T.Text(b, "body", "white", "LEFT", "regular")
+	b.title = T.Text(b, "display", "text", "LEFT", "bold")
+	b.sub = T.Text(b, "body", "text", "LEFT", "regular")
 	b.sub:SetWordWrap(true)
 	b.sub:SetMaxLines(3)
 	T.WorldText(b.title)

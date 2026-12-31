@@ -23,7 +23,7 @@ local NOOP = {}
 for name in ([[SetClampedToScreen SetMovable EnableMouse RegisterForDrag RegisterForClicks SetToplevel SetAutoFocus SetMaxLetters SetNumeric EnableMouseWheel
 	HighlightText SetTextInsets SetMultiLine SetCountInvisibleLetters EnableKeyboard SetPropagateKeyboardInput SetJustifyV SetMaxLines SetNonSpaceWrap SetSpacing
 	SetShadowOffset SetShadowColor SetHitRectInsets RegisterUnitEvent UnregisterAllEvents SetClipsChildren SetUserPlaced
-	SetDontSavePosition Raise Lower SetIgnoreParentScale SetSnapToPixelGrid SetTexelSnappingBias SetDesaturated LockHighlight UnlockHighlight SetHyperlinksEnabled
+	SetDontSavePosition Raise Lower SetIgnoreParentScale SetSnapToPixelGrid SetTexelSnappingBias LockHighlight UnlockHighlight SetHyperlinksEnabled
 	SetPassThroughButtons SetMouseClickEnabled SetMouseMotionEnabled SetFlattensRenderLayers SetIgnoreParentAlpha]]):gmatch("%S+") do NOOP[name] = function() end end
 
 local meta = { __index = function(self, k)
@@ -73,7 +73,8 @@ local function rect(f, depth)
 		local a, r = ANCHOR[p[1]], ANCHOR[p[3]]
 		local x, y = l + w * r[1] + p[4] * s, b + h * r[2] + p[5] * s
 		if not (p[1] == "TOP" or p[1] == "BOTTOM" or p[1] == "CENTER") or #f.points == 1 then xs[a[1]] = x end
-		if not (p[1] == "LEFT" or p[1] == "RIGHT" or p[1] == "CENTER") or #f.points == 1 then ys[a[2]] = y end
+		if not (p[1] == "LEFT" or p[1] == "RIGHT" or p[1] == "CENTER") or #f.points == 1 then ys[a[2]] = y
+		elseif p[1] ~= "CENTER" then ys[0.5] = y end -- (between two sides: the middle, while no other point says more)
 	end
 	if #f.points == 0 then return nil end
 	local w, h = f.w * s, f.h * s
@@ -190,6 +191,7 @@ function Methods.SetTexCoord(f, ...) f.coord = { ... } end
 function Methods.SetColorTexture(f, ...) f.file, f.color = "color", { ... } end
 function Methods.SetBlendMode(f, mode) f.blend = mode end
 function Methods.SetVertexColor(f, ...) f.color = { ... } end
+function Methods.SetDesaturated(f, on) f.desaturated = on end
 function Methods.SetText(f, t) assert(t == nil or type(t) == "string" or type(t) == "number", "SetText " .. type(t)) f.text = t and tostring(t) or "" if f.kind == "EditBox" then runScript(f, "OnTextChanged", false) end end
 function Methods.GetText(f) return f.text or "" end
 function Methods.SetFormattedText(f, ...) f.text = string.format(...) end

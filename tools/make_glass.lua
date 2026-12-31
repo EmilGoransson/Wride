@@ -76,6 +76,12 @@ write("cross", function(x, y)
 		return (a - on) ^ 2 + (b - on) ^ 2 <= 1.25 ^ 2
 	end)
 end, SW)
+-- the lower right half of a round dot, for the colour themes in Settings: its other half is the dot under it
+write("half", function(x, y)
+	return cover(x, y, function(a, b)
+		return a + b >= SW and (a - SW / 2) ^ 2 + (b - SW / 2) ^ 2 <= (SW / 2) ^ 2
+	end)
+end, SW)
 -- the plus and the minus of a value in Settings, for the same reason
 local function bar(along, across) return math.max(0, along - 8) ^ 2 + across ^ 2 <= 1.25 ^ 2 end
 for name, both in pairs({ plus = true, minus = false }) do
