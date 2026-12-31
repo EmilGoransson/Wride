@@ -46,7 +46,7 @@ To update, delete the old `Wride` folder and put the new one in its place. Your 
 Type `/wride` (or `/wyft`) or click the minimap button. `/wride <place>` searches for a place. You can also set a key in the game's Key Bindings, under Wride. The round button beside the close button asks every Warlock for fresh details.
 
 - **Ride**: search for a place or a Warlock and click Request. Your ride is then followed here, step by step.
-- **Map**: every Warlock on a map of both continents. Point at a zone to see its name and light it up, click it to open it with its roads and towns, right-click to go back. Click a pin to see who is there.
+- **Map**: every Warlock on a map of both continents. Point at a zone to see its name and light it up, click it to open it with its roads and towns, right-click to go back. Click a pin to see who is there: one Warlock's row shows on the map, several are listed under it.
 - **Drive** (Warlocks and their crews): open or close, your place and price, your advert, crew and riders.
 - **Settings**: window size, glass, colours (Wride Blue, WoW Forever, Shadow or Moonlight), sounds, minimap button, price limit and automatic whispers.
 

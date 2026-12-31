@@ -1126,7 +1126,6 @@ L["Milestone card: waits until your ride ends."] = "이정표 카드: 탑승이 
 -- UI/Coach.lua
 L["Type a place, like Undercity. Only drivers who match are listed."] = "장소를 입력하세요. 예: 언더시티. 일치하는 기사만 표시됩니다."
 L["Click a card to see the fare, then Request summon."] = "카드를 클릭해 요금을 확인한 뒤 소환 요청을 누르세요."
-L["Pick a driver"] = "기사 고르기"
 L["Nothing up front. After the summon your driver opens a trade. Type the fare in the gold box and click Trade."] = "선불은 없습니다. 소환 후 기사가 거래를 엽니다. 골드 칸에 요금을 입력하고 거래를 클릭하세요."
 L["Pay when you land"] = "도착해서 지불"
 L["Sell summons too"] = "소환 판매도 해 보세요"

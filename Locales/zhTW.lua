@@ -1126,7 +1126,6 @@ L["Milestone card: waits until your ride ends."] = "里程碑卡片：等行程�
 -- UI/Coach.lua
 L["Type a place, like Undercity. Only drivers who match are listed."] = "輸入地點，例如幽暗城。只會列出符合的司機。"
 L["Click a card to see the fare, then Request summon."] = "點擊卡片查看車資，然後按「請求召喚」。"
-L["Pick a driver"] = "選擇司機"
 L["Nothing up front. After the summon your driver opens a trade. Type the fare in the gold box and click Trade."] = "先不用付。召喚後司機會開啟交易。在金幣欄輸入車資並點擊交易。"
 L["Pay when you land"] = "抵達後再付款"
 L["Sell summons too"] = "也來販售召喚"

@@ -1126,7 +1126,6 @@ L["Milestone card: waits until your ride ends."] = "Carte de jalon : attend la f
 -- UI/Coach.lua
 L["Type a place, like Undercity. Only drivers who match are listed."] = "Tapez un lieu, comme Fossoyeuse. Seuls les chauffeurs correspondants sont listés."
 L["Click a card to see the fare, then Request summon."] = "Cliquez sur une carte pour voir le tarif, puis Demander l'invocation."
-L["Pick a driver"] = "Choisissez un chauffeur"
 L["Nothing up front. After the summon your driver opens a trade. Type the fare in the gold box and click Trade."] = "Rien d'avance. Après l'invocation, votre chauffeur ouvre un échange. Saisissez le tarif dans la case d'or et cliquez sur Échanger."
 L["Pay when you land"] = "Payez à l'arrivée"
 L["Sell summons too"] = "Vendez aussi des invocations"

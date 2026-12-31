@@ -20,7 +20,7 @@ local Methods = {}
 local GUARDED = { Show = 1, Hide = 1, SetShown = 1, SetPoint = 1, ClearAllPoints = 1, SetAllPoints = 1, SetSize = 1, SetWidth = 1, SetHeight = 1, SetScale = 1,
 	SetAttribute = 1, SetFrameStrata = 1, SetFrameLevel = 1, EnableMouse = 1, SetParent = 1, StartMoving = 1, StopMovingOrSizing = 1, RegisterForClicks = 1 }
 local NOOP = {}
-for name in ([[SetClampedToScreen SetMovable EnableMouse RegisterForDrag RegisterForClicks SetToplevel SetAutoFocus SetMaxLetters SetNumeric EnableMouseWheel
+for name in ([[SetClampedToScreen SetMovable RegisterForDrag RegisterForClicks SetToplevel SetAutoFocus SetMaxLetters SetNumeric EnableMouseWheel
 	HighlightText SetTextInsets SetMultiLine SetCountInvisibleLetters EnableKeyboard SetPropagateKeyboardInput SetJustifyV SetMaxLines SetNonSpaceWrap SetSpacing
 	SetShadowOffset SetShadowColor SetHitRectInsets RegisterUnitEvent UnregisterAllEvents SetClipsChildren SetUserPlaced
 	SetDontSavePosition Raise Lower SetIgnoreParentScale SetSnapToPixelGrid SetTexelSnappingBias LockHighlight UnlockHighlight SetHyperlinksEnabled
@@ -178,19 +178,26 @@ function Methods.UnregisterEvent(f, e) f.events[e] = nil end
 function Methods.IsEventRegistered(f, e) return f.events[e] == true end
 function Methods.IsMouseOver(f) return M.mouse == f end
 function Methods.IsProtected(f) return f.protected ~= nil end
-function Methods.IsMouseEnabled() return true end
+function Methods.EnableMouse(f, on) f.mouse = on end
+function Methods.IsMouseEnabled(f) return f.mouse == true or f.kind == "Button" or f.kind == "EditBox" end
 function Methods.StartMoving() end
 function Methods.StopMovingOrSizing() end
-function Methods.CreateTexture(f, name, layer) local t = new("texture", name, f) t.layer = layer return t end
+function Methods.CreateTexture(f, name, layer, _, sub) local t = new("texture", name, f) t.layer, t.sub = layer, sub return t end
 function Methods.SetDrawLayer(f, layer, sub) f.layer, f.sub = layer, sub end
 function Methods.CreateFontString(f, name, layer) local t = new("font", name, f) t.layer = layer return t end
 function Methods.CreateAnimationGroup() M.animated = true error("animation") end
 function Methods.SetTexture(f, t) f.file = t return true end
 function Methods.GetTexture(f) return f.file end
 function Methods.SetTexCoord(f, ...) f.coord = { ... } end
-function Methods.SetColorTexture(f, ...) f.file, f.color = "color", { ... } end
+function Methods.SetColorTexture(f, ...) f.file, f.color, f.gradient = "color", { ... }, nil end
 function Methods.SetBlendMode(f, mode) f.blend = mode end
-function Methods.SetVertexColor(f, ...) f.color = { ... } end
+function Methods.SetVertexColor(f, ...) f.color, f.gradient = { ... }, nil end
+-- (min: the bottom or the left end, as in the game)
+function Methods.SetGradient(f, way, min, max)
+	assert((way == "VERTICAL" or way == "HORIZONTAL") and min.r and max.r, "SetGradient")
+	f.gradient = { way, min, max }
+	f.color = { min.r, min.g, min.b, min.a }
+end
 function Methods.SetDesaturated(f, on) f.desaturated = on end
 function Methods.SetText(f, t) assert(t == nil or type(t) == "string" or type(t) == "number", "SetText " .. type(t)) f.text = t and tostring(t) or "" if f.kind == "EditBox" then runScript(f, "OnTextChanged", false) end end
 function Methods.GetText(f) return f.text or "" end
@@ -238,6 +245,7 @@ GameTooltip.SetOwner = function(self, o, anchor) self.owner, self.anchor, self.l
 GameTooltip.IsOwned = function(self, o) return self.owner == o end
 GameTooltip.AddLine = function(self, t) assert(type(t) == "string") self.lines[#self.lines + 1] = t end
 GameTooltip.SetText = function(self, t) assert(type(t) == "string") self.lines = { t } end
+function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 function CreateFrame(kind, name, parent, template) return new(kind, name, parent, template) end
 
 local timers = {}
@@ -469,7 +477,7 @@ end
 function M.top(x, y)
 	local best, rank
 	for _, f in ipairs(M.frames) do
-		if (f.kind == "Button" or f.kind == "EditBox") and visible(f) then
+		if (f.kind == "Button" or f.kind == "EditBox" or f.mouse) and visible(f) then
 			local l, b, w, h = rect(f)
 			if l and x > l and x < l + w and y > b and y < b + h and not clipped(f, x, y) then
 				local r = ORDER[f:GetFrameStrata()] * 100000 + f.level

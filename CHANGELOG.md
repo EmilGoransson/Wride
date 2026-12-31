@@ -11,6 +11,11 @@ Each version's part of this file becomes the text of its release on GitHub.
 - A notice when you log in with Wuber, Wyft, Wyft Light or Wyft Lightweight on too, since Wride can't work properly beside them. One click turns them off for that character. It waits until your old data is copied, and until you are out of combat and have no ride under way
 - After "Not now" on that notice, a banner at the bottom of the window says the other addon is still on, with a button to turn it off. "Don't show again" ends both for the addons that are on
 
+**Changed**
+- The map is larger, with the same narrow room round it as over the tabs, and both continents have the same scale. An opened zone has the larger room too
+- Click a single Warlock's pin and their row shows on the map, which keeps its size. The row moves to the top when it would cover the pin or your own dot
+- "Pick a driver" is gone. When there is nobody to show, or you have a ride under way, a small label on the map says so
+
 ## 1.1.3
 
 **New**
