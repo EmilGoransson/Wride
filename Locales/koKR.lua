@@ -4981,6 +4981,9 @@ L["Glass"] = "유리"
 L["Colours"] = "색상"
 
 -- Glass/Conflict.lua
+L["Turn off"] = "끄기"
+L["%d similar addons are also on"] = "비슷한 애드온 %d개가 함께 켜져 있음"
+L["That didn't work. Use the AddOns list."] = "끄지 못했습니다. 애드온 목록을 이용하세요."
 L["%s is also on"] = "함께 켜져 있음: %s"
 L["%s are also on"] = "함께 켜져 있음: %s"
 L["Wride can't work properly beside it. Turn %s off?"] = "함께 켜져 있으면 Wride가 제대로 작동할 수 없습니다. 끌까요? (%s)"

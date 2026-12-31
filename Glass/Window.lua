@@ -1,12 +1,12 @@
 -- Module: Glass.Window
 -- Purpose: the one window: its frame, the tabs, opening and closing, when it draws, and the minimap button.
 -- API: UI.Toggle, UI.Show, UI.ShowDrive, UI.SelectTab, UI.IsShown, UI.Opens, UI.Refresh, UI.RefreshNow, UI.ApplyScale, UI.FlashMinimap,
---   UI.SyncMinimap; from this module: Page(tab, build, shown), AskDrivers, W, H
+--   UI.SyncMinimap; from this module: Page(tab, build, shown), AskDrivers, SyncFoot, INNER, BODY
 -- Drawing: a page draws on events only, at most ten times a second. A page that shows a countdown answers true, and is then
 --   drawn again a second later; that is the only timer.
 local _, W = ...
-local Mod = W.Module("Glass.Window", { "Glass.State", "Glass.Widgets", "Glass.Secure" })
-local S = W.Mod("Glass.State")
+local Mod = W.Module("Glass.Window", { "Glass.State", "Glass.Widgets", "Glass.Secure", "Glass.Conflict" })
+local S, Con = W.Mod("Glass.State"), W.Mod("Glass.Conflict")
 local T, G, UI, ui = W.Theme, W.Glass, W.UI, S.ui
 local call, inCombat, N = S.call, S.inCombat, W.Num
 
@@ -82,6 +82,7 @@ function UI.RefreshNow()
 	if not UI.IsShown() then return end
 	if not tabShown(ui.tab) then ui.tab = "Ride" end
 	drawTabs()
+	Mod.SyncFoot()
 	for _, tab in ipairs(ORDER) do
 		local p = pages[tab]
 		if p and tab == ui.tab and not p.page then
@@ -121,14 +122,54 @@ function UI.WantedScale()
 	return fits and math.min(s, fits) or s
 end
 
+-- The banner of Glass.Conflict has a room of its own under the pages: the window is taller while it shows. The pages, the saved place
+-- and the size in Settings know nothing of it.
+local FOOT = 40
+local foot = 0 -- its height now
+local base = 1 -- the scale without it, which the saved place is counted in
+local function footScale() -- (a window as tall as the screen has to be a little smaller with it)
+	local fits = foot > 0 and T.ScreenShare(WIDTH, HEIGHT + foot, { 0.96, 0.96 })
+	return fits and math.min(base, fits) or base
+end
+-- The offsets from this anchor at which the top left corner stays where it was: k: the old scale by the new, tall: the old height.
+-- (what lies left of the anchor, and above it, has another size now)
+local function keepCorner(point, x, y, k, tall)
+	local left = point:find("LEFT", 1, true) and 0 or point:find("RIGHT", 1, true) and 1 or 0.5
+	local above = point:find("TOP", 1, true) and 0 or point:find("BOTTOM", 1, true) and 1 or 0.5
+	return x * k - left * WIDTH * (k - 1), y * k + above * (tall * k - HEIGHT - foot)
+end
+
 local function place()
 	local win = ui.win
+	local k = base / (N(win:GetScale()) or base)
 	win:ClearAllPoints()
 	local p = W.db and W.db.pos
 	if type(p) == "table" and type(p[1]) == "string" and type(p[2]) == "string" and tonumber(p[3]) and tonumber(p[4])
-		and pcall(win.SetPoint, win, p[1], UIParent, p[2], tonumber(p[3]), tonumber(p[4])) then return end
+		and pcall(win.SetPoint, win, p[1], UIParent, p[2], keepCorner(p[1], tonumber(p[3]), tonumber(p[4]), k, HEIGHT)) then return end
 	win:ClearAllPoints()
-	win:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+	win:SetPoint("CENTER", UIParent, "CENTER", keepCorner("CENTER", 0, 0, k, HEIGHT))
+end
+
+-- gives the banner its room, or takes it back; never in a fight (the secure buttons lie on the window): RefreshNow comes again after it
+function Mod.SyncFoot()
+	local win, want = ui.win, Con.BannerDue() and FOOT or 0
+	if want ~= foot and not inCombat() and not ui.moving then
+		local tall = HEIGHT + foot
+		foot = want
+		if win then
+			win:SetHeight(HEIGHT + foot)
+			local point, rel, relPoint, x, y = win:GetPoint(1)
+			if win:IsShown() and point then -- (a closed one is placed as it opens)
+				local s = footScale()
+				local k = (N(win:GetScale()) or s) / s
+				win:SetScale(s)
+				win:ClearAllPoints()
+				win:SetPoint(point, rel or UIParent, relPoint, keepCorner(point, x, y, k, tall))
+				W.Fire("WINDOW_SHOWN", true) -- (Drive.Button makes room)
+			end
+		end
+	end
+	if win then Con.DrawBanner(win, foot > 0) end
 end
 
 local function savePlace()
@@ -136,21 +177,24 @@ local function savePlace()
 	local l, t, uh = N(win:GetLeft()), N(win:GetTop()), N(UIParent:GetHeight())
 	local ue, we = N(UIParent:GetEffectiveScale()), N(win:GetEffectiveScale())
 	if l and t and uh and ue and we and we > 0 and W.db then
-		W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor(l + 0.5), math.floor(t - uh * ue / we + 0.5) }
+		local k = (N(win:GetScale()) or base) / base
+		W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor(l * k + 0.5), math.floor((t - uh * ue / we) * k + 0.5) }
 	end
 end
 
 function UI.ApplyScale()
 	local win = ui.win
 	if not win then return end
-	local s, was = UI.WantedScale(), N(win:GetScale()) or 1
-	if math.abs(was - s) < 0.0001 then return end
+	local s, was = UI.WantedScale(), base
+	base = s
+	local shown = footScale()
+	if math.abs(was - s) < 0.0001 and math.abs((N(win:GetScale()) or 1) - shown) < 0.0001 then return end
 	-- its top left corner stays where it is
 	local p = W.db and W.db.pos
 	if type(p) == "table" and p[1] == "TOPLEFT" and p[2] == "TOPLEFT" and win:IsShown() then
 		W.db.pos = { p[1], p[2], math.floor((tonumber(p[3]) or 0) * was / s + 0.5), math.floor((tonumber(p[4]) or 0) * was / s + 0.5) }
 	end
-	win:SetScale(s)
+	win:SetScale(shown)
 	place()
 	UI.SyncSecure()
 end
@@ -243,7 +287,7 @@ local function build()
 	local win = CreateFrame("Frame", "WuberFrame", UIParent)
 	ui.win = win
 	win:Hide()
-	win:SetSize(WIDTH, HEIGHT)
+	win:SetSize(WIDTH, HEIGHT + foot)
 	win:SetClampedToScreen(true)
 	win:SetMovable(true)
 	win:EnableMouse(true)
@@ -314,7 +358,9 @@ function UI.Toggle(show)
 	end
 	raise()
 	if win:IsShown() then return end
-	win:SetScale(UI.WantedScale())
+	Mod.SyncFoot()
+	base = UI.WantedScale()
+	win:SetScale(footScale())
 	place()
 	win:Show()
 	besideButton()

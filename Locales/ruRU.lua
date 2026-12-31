@@ -5086,6 +5086,9 @@ L["Glass"] = "Стекло"
 L["Colours"] = "Цвета"
 
 -- Glass/Conflict.lua
+L["Turn off"] = "Выключить"
+L["%d similar addons are also on"] = "Также включены похожие аддоны: %d"
+L["That didn't work. Use the AddOns list."] = "Не вышло. Откройте список аддонов."
 L["%s is also on"] = "Также включён %s"
 L["%s are also on"] = "Также включены %s"
 L["Wride can't work properly beside it. Turn %s off?"] = "Wride не может нормально работать рядом с ним. Выключить %s?"

@@ -9,6 +9,7 @@ Each version's part of this file becomes the text of its release on GitHub.
 - An opened zone shows its roads, towns and place names, also where you haven't been, and is zoomed in to fill the map. With a list of Warlocks open under it too, as far as the whole zone still fits
 - Four colour themes, under "Colours" in Settings: Wride Blue (as before), WoW Forever, Shadow and Moonlight
 - A notice when you log in with Wuber, Wyft, Wyft Light or Wyft Lightweight on too, since Wride can't work properly beside them. One click turns them off for that character. It waits until your old data is copied, and until you are out of combat and have no ride under way
+- After "Not now" on that notice, a banner at the bottom of the window says the other addon is still on, with a button to turn it off. "Don't show again" ends both for the addons that are on
 
 ## 1.1.3
 

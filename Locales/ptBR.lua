@@ -4989,6 +4989,9 @@ L["Glass"] = "Vidro"
 L["Colours"] = "Cores"
 
 -- Glass/Conflict.lua
+L["Turn off"] = "Desativar"
+L["%d similar addons are also on"] = "%d addons parecidos também estão ativos"
+L["That didn't work. Use the AddOns list."] = "Não funcionou. Use a lista de AddOns."
 L["%s is also on"] = "%s também está ativo"
 L["%s are also on"] = "%s também estão ativos"
 L["Wride can't work properly beside it. Turn %s off?"] = "O Wride não funciona direito ao lado dele. Desativar %s?"

@@ -1,16 +1,17 @@
 -- Module: Glass.Conflict
--- Purpose: a notice at login while Wuber or another of its forks runs too, with a button that turns them off for this character.
--- API: none. Without another one on, nothing here runs after login.
+-- Purpose: a notice at login while Wuber or another of its forks runs too, with a button that turns them off for this character; after
+--   "Not now", a banner at the foot of the window until the next login. "Don't show again" is kept for each addon (db.quietAbout).
+-- API: from this module, for Glass.Window: BannerDue, DrawBanner. Without another one on, nothing here runs after login.
 -- Events: listens PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED, RIDE, DRIVE; hooks StaticPopup_Show. Only while the notice is due
 -- When: it waits for the end of a fight, a ride, riders to drive, a notice that is up (Glass.Notice), a game popup and the open map, and
 --   steps aside when one of them begins, but for another notice: that has its own place, above this one.
 local _, W = ...
-W.Module("Glass.Conflict", { "Glass.State", "Glass.Widgets", "Glass.Notice" })
+local Mod = W.Module("Glass.Conflict", { "Glass.State", "Glass.Widgets", "Glass.Notice" })
 local S = W.Mod("Glass.State")
 local T, G, UI = W.Theme, W.Glass, W.UI
 local call = S.call
 
--- folder, and the name players know it by. db: its saved data, which Core/Import.lua copies once; flag: that it has
+-- folder (SIMILAR of Core/Base.lua too), and the name players know it by. db: its saved data, which Core/Import.lua copies once; flag: that it has
 local OTHERS = {
 	{ "Wuber", "Wuber", db = "WuberDB", flag = "importedWuber" },
 	{ "Wyft", "Wyft" },
@@ -18,11 +19,14 @@ local OTHERS = {
 	{ "WyftLightweight", "Wyft Lightweight" },
 }
 local WIDE, EDGE = 380, 18
+local FULL = WIDE - 2 * EDGE -- the main button; under it two halves
+local HALF = (FULL - 8) / 2
 local TOP = -160 -- (under the longest notice of Glass.Notice)
-local HOLD = 0.5 -- s after it shows in which a click was meant for what was there before
+local HOLD = 0.5 -- s after it (or the banner) shows in which a click was meant for what was there before
 
-local on = {} -- the others that run, of OTHERS
+local on = {} -- the others that run, of OTHERS, but for those the player wants to hear no more of
 local frame, ticker, shownAt, fighting
+local banner, later -- later: "Not now" was clicked
 local step -- nil: it asks; "going": the reload is due; "blocked": the game refused that; else the names that would not turn off
 
 ---------------------------------------------------------------------------
@@ -71,32 +75,42 @@ end
 -- The notice
 ---------------------------------------------------------------------------
 
+local function asking() return step == nil or step == "going" end
+
+local function title() return W.Lf(#on > 1 and "%s are also on" or "%s is also on", names(on)) end
+local function line()
+	if step == "blocked" then return W.L["Type /reload to finish"] end
+	if not asking() then return W.Lf("Couldn't turn off %s. Please do that in the AddOns list (Esc > AddOns), then type /reload.", step) end
+	if #on > 1 then return W.L["Wride can't work properly beside them. Turn them off?"] end
+	return W.Lf("Wride can't work properly beside it. Turn %s off?", names(on))
+end
+
 local function draw()
-	local f, many = frame, #on > 1
-	f.title:SetText(W.Lf(many and "%s are also on" or "%s is also on", names(on)))
-	local text
-	if step == "blocked" then text = W.L["Type /reload to finish"]
-	elseif step and step ~= "going" then text = W.Lf("Couldn't turn off %s. Please do that in the AddOns list (Esc > AddOns), then type /reload.", step)
-	elseif many then text = W.L["Wride can't work properly beside them. Turn them off?"]
-	else text = W.Lf("Wride can't work properly beside it. Turn %s off?", names(on)) end
-	f.line:SetText(text)
-	local asks = step == nil or step == "going"
+	local f, asks = frame, asking()
+	f.title:SetText(title())
+	f.line:SetText(line())
 	f.off:SetShown(asks)
 	f.off:SetActive(step == nil)
+	f.never:SetShown(asks)
+	f.later:SetWidth(asks and HALF or FULL)
 	f.later:SetLabel(asks and W.L["Not now"] or W.L["Close"])
-	f:SetHeight(math.ceil((W.Num(f.title:GetStringHeight()) or 0) + (W.Num(f.line:GetStringHeight()) or 0)) + 78)
+	f:SetHeight(math.ceil((W.Num(f.title:GetStringHeight()) or 0) + (W.Num(f.line:GetStringHeight()) or 0)) + (asks and 116 or 78))
+end
+
+-- the buttons change places: a second click was meant for what was there
+local function setStep(to)
+	step = to
+	shownAt = S.now()
+	if frame and frame:IsShown() then draw() end
+	UI.RefreshNow() -- (the banner)
 end
 
 local function reload()
 	local fn = type(C_UI) == "table" and C_UI.Reload
 	if type(fn) ~= "function" then fn = ReloadUI end
-	step = "going"
-	draw()
+	setStep("going")
 	-- a refusal raises no error; a reload ends this timer with everything else
-	W.After(1, function()
-		step = "blocked"
-		if frame:IsShown() then draw() end
-	end)
+	W.After(1, function() setStep("blocked") end)
 	call(fn)
 end
 
@@ -109,15 +123,25 @@ local function turnAllOff()
 	-- (as the game's own list does before it reloads; else its Cancel would turn them on again)
 	call((api("SaveAddOns")))
 	if #left == 0 then reload() return end
-	step = names(left)
-	draw()
+	setStep(names(left))
 end
 
 local function close()
-	if tooNew() then return end
 	ticker:Cancel()
 	ticker = nil
 	frame:Hide()
+end
+local function notNow()
+	if tooNew() then return end
+	close()
+	later = true
+	W.Mod("Glass.Window").SyncFoot() -- (also while the window is shut: it may open in a fight)
+	UI.RefreshNow()
+end
+local function never()
+	if tooNew() or step then return end
+	for _, o in ipairs(on) do W.db.quietAbout[o[1]] = true end
+	close()
 end
 
 local function build()
@@ -134,15 +158,67 @@ local function build()
 	f.line = T.Text(f, "body", "text", "LEFT", "regular")
 	f.line:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
 	for _, fs in ipairs({ f.title, f.line }) do
-		fs:SetWidth(WIDE - 2 * EDGE)
+		fs:SetWidth(FULL)
 		fs:SetWordWrap(true)
 	end
-	f.off = G.Button(f, 212, 30, "main", W.L["Turn off and reload"], turnAllOff)
-	f.off:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", EDGE, 14)
-	f.later = G.Button(f, 124, 30, "plain", W.L["Not now"], close)
-	f.later:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -EDGE, 14)
+	f.off = G.Button(f, FULL, 30, "main", W.L["Turn off and reload"], turnAllOff)
+	f.off:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", EDGE, 52)
+	f.later = G.Button(f, HALF, 30, "plain", W.L["Not now"], notNow)
+	f.later:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", EDGE, 14)
+	f.never = G.Button(f, HALF, 30, "plain", W.L["Don't show again"], never)
+	f.never:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -EDGE, 14)
 	f:Hide()
 	return f
+end
+
+---------------------------------------------------------------------------
+-- The banner: in the window, under every page (Glass.Window makes the room for it)
+---------------------------------------------------------------------------
+
+function Mod.BannerDue() return later == true end
+
+local function buildBanner(win)
+	local w = W.Mod("Glass.Window").INNER
+	local b = G.Box(win, w, 32)
+	b:SetPoint("BOTTOM", win, "BOTTOM", 0, 12)
+	b.mark = CreateFrame("Frame", nil, b)
+	b.mark:SetSize(8, 8)
+	b.mark:SetPoint("LEFT", b, "LEFT", 12, 0)
+	b.mark.surface = T.Surface(b.mark, "amber", 1, 4, true)
+	b.text = T.Text(b, "sub", "text", "LEFT", "medium")
+	b.text:SetPoint("LEFT", b, "LEFT", 28, 0)
+	b.off = G.Button(b, 92, 24, "plain", W.L["Turn off"], turnAllOff)
+	b.off:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+	T.Tip(b.off, W.L["Turn off and reload"])
+	b:EnableMouse(true)
+	T.Tip(b, title, line)
+	-- (the window is still dragged by it)
+	b:RegisterForDrag("LeftButton")
+	for _, script in ipairs({ "OnDragStart", "OnDragStop" }) do
+		b:SetScript(script, function() win:GetScript(script)(win) end)
+	end
+	b:SetScript("OnShow", function() shownAt = S.now() end)
+	b:Hide()
+	return b
+end
+
+function Mod.DrawBanner(win, shown)
+	if not shown then
+		if banner then banner:Hide() end
+		return
+	end
+	banner = banner or buildBanner(win)
+	local b, asks = banner, asking()
+	b.off:SetShown(asks)
+	b.off:SetActive(step == nil and not S.inCombat())
+	local room = (W.Num(b:GetWidth()) or 0) - 28 - (asks and 104 or 12)
+	T.Fit(b.text, room)
+	b.text:SetText(asks and title() or step == "blocked" and line() or W.L["That didn't work. Use the AddOns list."])
+	-- (four names are too many for one line: they are in the tip)
+	if asks and #on > 1 and (W.Num((b.text.GetUnboundedStringWidth or b.text.GetStringWidth)(b.text)) or 0) > room then
+		b.text:SetText(W.Lf("%d similar addons are also on", #on))
+	end
+	b:Show()
 end
 
 ---------------------------------------------------------------------------
@@ -198,7 +274,7 @@ local function check()
 end
 
 W.OnLogin(function()
-	for _, o in ipairs(OTHERS) do if loaded(o[1]) then on[#on + 1] = o end end
+	for _, o in ipairs(OTHERS) do if loaded(o[1]) and not W.db.quietAbout[o[1]] then on[#on + 1] = o end end
 	if #on == 0 then return end
 	ticker = W.Every(1, check)
 	-- (the lockdown begins just after this event)

@@ -4981,6 +4981,9 @@ L["Glass"] = "玻璃"
 L["Colours"] = "顏色"
 
 -- Glass/Conflict.lua
+L["Turn off"] = "關閉"
+L["%d similar addons are also on"] = "另有 %d 個類似插件已啟用"
+L["That didn't work. Use the AddOns list."] = "未能關閉。請使用插件列表。"
 L["%s is also on"] = "%s 也已啟用"
 L["%s are also on"] = "%s 也已啟用"
 L["Wride can't work properly beside it. Turn %s off?"] = "Wride 無法與它同時正常運作。要關閉 %s 嗎？"

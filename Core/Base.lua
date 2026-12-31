@@ -784,6 +784,7 @@ W.DEFAULTS = {
 	askRemoved = true,      -- "Ask to keep a note when I am removed after a summon" (Warlocks only; a later step)
 	streamMark = false,     -- (2.7.2) "Streaming: login cover marker": a tiny block drawn while in the world, for the Streamer Kit's login cover (UI.StreamMark); off by default
 	streamHide = false,     -- (2.7.1) "Streaming: hide names": Wride's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); display only, off by default
+	quietAbout = nil,       -- { [folder] = true }: similar addons whose notice was answered "Don't show again" (Glass/Conflict.lua)
 	theme = "blue",         -- "Colours": "blue", "forever", "violet" or "moon" (Glass/Theme.lua, T.THEMES)
 	glass = 20,             -- (2.9.1) "Glass": 0..60 percent of a living skin's backdrop through the cards' fills (T.GlassPercent); none in other looks
 }
@@ -1013,6 +1014,9 @@ local FX_LEVELS = { full = true, light = true, off = true }
 -- (T.THEMES of Glass/Theme.lua; any other value, as Wuber's own themes, becomes the default)
 local THEME_IDS = { blue = true, forever = true, violet = true, moon = true }
 
+-- the folders of OTHERS in Glass/Conflict.lua
+local SIMILAR = { Wuber = true, Wyft = true, WyftLight = true, WyftLightweight = true }
+
 -- saved lifetime totals that W.Stats and W.AddTrip can use: the table with its drivers and places tables
 local function totalsUsable(t)
 	return type(t) == "table" and type(t.drivers) == "table" and type(t.places) == "table"
@@ -1075,9 +1079,10 @@ function W.InitDB()
 	local had = next(db) ~= nil -- saved data from before this load
 	quietPopups(db)
 	fill(db, W.DEFAULTS)
-	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen", "serverRulesetHeard", "realmAsked", "vigProofs" }) do
+	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen", "serverRulesetHeard", "realmAsked", "vigProofs", "quietAbout" }) do
 		if type(db[k]) ~= "table" then db[k] = {} end
 	end
+	for k, v in pairs(db.quietAbout) do if not SIMILAR[k] or v ~= true then db.quietAbout[k] = nil end end
 	if type(db.advertOnline) ~= "boolean" then db.advertOnline = true end
 	if not FX_LEVELS[db.fx] then db.fx = "full" end
 	if not THEME_IDS[db.theme] then db.theme = "blue" end

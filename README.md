@@ -33,7 +33,7 @@ The perks and notices were already removed in Wyft, which Wride is built on.
 2. Put the `Wride` folder in `World of Warcraft\_forever_\Interface\AddOns\`.
    `Wride.toc` must be directly inside it: `AddOns\Wride\Wride.toc`.
 3. Restart the game and tick **Wride** in the AddOns list.
-4. Untick **Wyft** and **Wuber**. Only run one of the three at a time. If another one is still on when you log in, Wride offers to turn it off for that character.
+4. Untick **Wyft** and **Wuber**. Only run one of the three at a time. If another one is still on when you log in, Wride offers to turn it off for that character. After "Not now", a line at the bottom of the window reminds you until the next login. "Don't show again" ends both for that addon.
 
 To update, delete the old `Wride` folder and put the new one in its place. Your settings are stored elsewhere and are kept.
 
