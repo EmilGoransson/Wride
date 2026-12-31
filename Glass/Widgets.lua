@@ -1,7 +1,7 @@
 -- Module: Glass.Widgets
 -- Purpose: the few controls every screen is made of: button, row, text field, switch, stepper, scroll area. Still: a
 --   control only changes when it is told to.
--- API: W.Glass (G): G.Script, G.Button, G.Round, G.Box, G.Field, G.Switch, G.Stepper, G.Scroll
+-- API: W.Glass (G): G.Script, G.Button, G.Round, G.Box, G.Field, G.Switch, G.Stepper, G.Dots, G.Scroll
 local _, W = ...
 W.Module("Glass.Widgets", { "Glass.Theme" })
 local T = W.Theme
@@ -19,15 +19,15 @@ end
 
 local STYLE = {
 	main = { "accent", 0.92, "ink" },
-	plain = { "white", 0.10, "white" },
-	danger = { "red", 0.22, "white" },
+	plain = { "white", 0.10, "text" },
+	danger = { "red", 0.22, "text" },
 }
 local OFF = { "white", 0.05, "muted" }
 
 local function paint(b)
 	local s = b.inactive and OFF or STYLE[b.style]
 	b.surface:SetColor(s[1], (b.over and not b.inactive) and math.min(1, s[2] + 0.08) or s[2])
-	b.label:SetTextColor(T.RGB(s[3]))
+	T.Colour(b.label, s[3])
 end
 local function setLabel(b, text) b.label:SetText(text) end
 local function setStyle(b, style)
@@ -48,7 +48,7 @@ function G.Button(parent, w, h, style, text, onClick)
 	b:SetSize(w, h)
 	b.style = style or "plain"
 	b.surface = T.Surface(b, "white", 0.1, math.min(12, h / 2))
-	b.label = T.Text(b, h >= 36 and "body" or "sub", "white", "CENTER", "medium")
+	b.label = T.Text(b, h >= 36 and "body" or "sub", "text", "CENTER", "medium")
 	b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
 	T.Fit(b.label, w - 12)
 	b.SetLabel, b.SetStyle, b.SetActive = setLabel, setStyle, setActive
@@ -77,7 +77,7 @@ function G.Round(parent, size, file, picture, colour, alpha, onClick)
 	b.icon:SetSize(picture, picture)
 	b.icon:SetPoint("CENTER")
 	b.icon:SetTexture(T.MEDIA .. "glass\\" .. file)
-	local function look() b.icon:SetVertexColor(T.RGB(b.lit and "accent" or b.over and "white" or "muted")) end
+	local function look() T.Colour(b.icon, b.lit and "accent" or b.over and "text" or "muted") end
 	function b.SetLit(_, on) b.lit = on == true look() end
 	b:SetScript("OnEnter", function() b.over = true look() end)
 	b:SetScript("OnLeave", function() b.over = nil look() end)
@@ -114,7 +114,7 @@ function G.Field(parent, w, h, opts)
 	e:SetAutoFocus(false)
 	e:SetMaxLetters(opts.max or 48)
 	T.SetFont(e, "body", "regular")
-	e:SetTextColor(1, 1, 1)
+	T.Colour(e, "text")
 	f.hint = T.Text(f, "body", "muted", "LEFT", "regular")
 	f.hint:SetPoint("LEFT", f, "LEFT", 12, 0)
 	T.Fit(f.hint, w - 44)
@@ -183,7 +183,7 @@ end
 local function line(parent, w, text)
 	local f = CreateFrame("Button", nil, parent)
 	f:SetSize(w, 36)
-	f.label = T.Text(f, "body", "white", "LEFT", "regular")
+	f.label = T.Text(f, "body", "text", "LEFT", "regular")
 	f.label:SetPoint("LEFT", f, "LEFT", 0, 0)
 	T.Fit(f.label, w - 130)
 	f.label:SetText(text)
@@ -221,12 +221,58 @@ function G.Stepper(parent, w, text, say, step)
 	local f = line(parent, w, text)
 	f.more = G.Round(f, 26, "plus", 16, "white", 0.1, function() step(1) f.Sync() end)
 	f.more:SetPoint("RIGHT", f, "RIGHT", 0, 0)
-	f.value = T.Text(f, "body", "white", "CENTER", "medium")
+	f.value = T.Text(f, "body", "text", "CENTER", "medium")
 	f.value:SetPoint("RIGHT", f.more, "LEFT", -4, 0)
 	T.Fit(f.value, 56)
 	f.less = G.Round(f, 26, "minus", 16, "white", 0.1, function() step(-1) f.Sync() end)
 	f.less:SetPoint("RIGHT", f.value, "LEFT", -4, 0)
 	function f.Sync() f.value:SetText(say()) end
+	f.Sync()
+	return f
+end
+
+-- a labelled choice of a colour theme, as a row of round dots, each half its panel's colour and half its accent. themes: T.THEMES;
+-- get() -> the chosen one, whose dot has a white ring and whose name stands beside the label; set(theme)
+local DOT, RING, APART = 28, 2.5, 10
+function G.Dots(parent, w, text, themes, get, set)
+	local f = line(parent, w, text)
+	local room = w - #themes * (DOT + APART) - 6
+	T.Fit(f.label, room - 90) -- (the rest is the name's)
+	f.label:SetWidth(0) -- (as wide as its words, so the name stands beside them)
+	f.name = T.Text(f, "sub", "muted", "LEFT", "regular")
+	f.name:SetWordWrap(false)
+	f.name:SetPoint("LEFT", f.label, "RIGHT", 8, 0)
+	f.dots = {}
+	for i, theme in ipairs(themes) do
+		local b = CreateFrame("Button", nil, f)
+		b:SetSize(DOT, DOT)
+		b:SetPoint("RIGHT", f, "RIGHT", (i - #themes) * (DOT + APART), 0)
+		b.theme, b.ring = theme, T.Surface(b, "white", 0.22, DOT / 2, true)
+		local face = CreateFrame("Frame", nil, b)
+		b.face = face
+		face:SetPoint("TOPLEFT", b, "TOPLEFT", RING, -RING)
+		face:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -RING, RING)
+		-- (its own theme's colours, whichever is on)
+		face.surface = T.Surface(face, theme.colours.glass, 1, DOT / 2 - RING, true)
+		face.half = face:CreateTexture(nil, "ARTWORK")
+		face.half:SetAllPoints(face)
+		face.half:SetTexture(T.MEDIA .. "glass\\half")
+		T.Colour(face.half, theme.colours.accent)
+		b:RegisterForClicks("LeftButtonUp")
+		G.Script(b, "OnClick", function()
+			W.Sound("click")
+			set(theme)
+			f.Sync()
+		end)
+		T.Tip(b, theme.name)
+		f.dots[i] = b
+	end
+	f.name:SetPoint("RIGHT", f.dots[1], "LEFT", -6, 0)
+	function f.Sync()
+		local now = get()
+		f.name:SetText(now.name)
+		for _, b in ipairs(f.dots) do b.ring:SetColor("white", b.theme == now and 1 or 0.22) end
+	end
 	f.Sync()
 	return f
 end

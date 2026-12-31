@@ -5083,6 +5083,7 @@ L["Pick your window size, request a summon on the first click, and enjoy Wride E
 
 -- (2.9.1) Living Themes Glass slider
 L["Glass"] = "Стекло"
+L["Colours"] = "Цвета"
 
 -- (2.9.1) Take turns
 L["Take turns"] = "По очереди"

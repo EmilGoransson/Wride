@@ -25,6 +25,7 @@ Win.Page("Settings", function(body)
 	-- how solid the glass is: 40% (the world shows through) to 100%
 	add(G.Stepper(body, w, W.L["Glass"], function() return ("%d%%"):format(100 - W.Theme.GlassShare() * 100 + 0.5) end,
 		function(dir) set("glass", 100 - step(100 - W.Theme.GlassShare() * 100, dir, 10, 40, 100)) end))
+	add(G.Dots(body, w, W.L["Colours"], W.Theme.THEMES, function() return W.Theme.theme end, function(theme) set("theme", theme.key) end))
 	add(G.Switch(body, w, W.L["Sounds"], function() return W.db.sound == true end, function(on) set("sound", on) end))
 	add(G.Switch(body, w, W.L["Minimap button"], function() return not W.db.minimapHidden end, function(on) set("minimapHidden", not on) end))
 	add(G.Stepper(body, w, W.L["Most I'll pay for a one-tap ride"], function() return (W.Num(W.db.bookMaxGold) or 10) .. "g" end,

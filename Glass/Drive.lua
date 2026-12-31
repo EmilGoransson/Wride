@@ -153,7 +153,7 @@ end
 
 local function newRow(parent)
 	local r = G.Box(parent, INNER, ROW)
-	r.name = T.Text(r, "body", "white", "LEFT", "medium")
+	r.name = T.Text(r, "body", "text", "LEFT", "medium")
 	r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -6)
 	r.text = T.Text(r, "caption", "muted", "LEFT", "regular")
 	r.text:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 12, 7)
@@ -164,7 +164,7 @@ local function newRow(parent)
 	G.Script(r, "OnEnter", function()
 		local d = r.data
 		if not d or not (d.tip or d.block) then return end
-		T.TipShow(r, d.name, { d.tip and { d.tip, "white" } or nil, d.block and "Shift + " .. (W.Str(KEY_BUTTON2) or "Right Mouse Button") .. ": " .. W.L["Block"] or nil }, "ANCHOR_RIGHT")
+		T.TipShow(r, d.name, { d.tip and { d.tip, "text" } or nil, d.block and "Shift + " .. (W.Str(KEY_BUTTON2) or "Right Mouse Button") .. ": " .. W.L["Block"] or nil }, "ANCHOR_RIGHT")
 	end)
 	G.Script(r, "OnLeave", T.TipHide)
 	G.Script(r, "OnMouseUp", function(_, button)
@@ -177,7 +177,7 @@ local function drawRow(r, d)
 	r.data = d
 	r.name:SetText(d.name)
 	r.text:SetText(d.text)
-	r.text:SetTextColor(T.RGB(d.colour or "muted"))
+	T.Colour(r.text, d.colour or "muted")
 	r.drop:SetShown(d.drop ~= nil)
 	r.act:SetShown(d.label ~= nil)
 	if d.label then
@@ -196,7 +196,7 @@ local function build(body)
 	local f = CreateFrame("Frame", nil, body)
 	f:SetAllPoints(body)
 	D.page = f
-	f.state = T.Text(f, "heading", "white", "LEFT", "bold")
+	f.state = T.Text(f, "heading", "text", "LEFT", "bold")
 	f.state:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -7)
 	f.crew = G.Button(f, 116, 28, "plain", "", function() ui.driveCrew = not ui.driveCrew or nil UI.Refresh() end)
 	f.crew:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
@@ -336,7 +336,7 @@ local function draw(f)
 
 	f.state:SetText(crewOn and W.L["Your crew"] or raid and W.L["Raid summons"] or not open and W.L["Closed"] or paused and W.L["Paused"]
 		or dr("LastRide") and W.L["Last ride"] or W.L["Open"])
-	f.state:SetTextColor(T.RGB(crewOn and "white" or not open and "muted" or paused and "amber" or "accent"))
+	T.Colour(f.state, crewOn and "text" or not open and "muted" or paused and "amber" or "accent")
 	f.crew:SetLabel(crewOn and W.L["Back"] or ("%s %d/%d"):format(W.L["Crew"], N(dr("CrewHere")) or 0, DR.CREW_NEED or 3))
 
 	f.sell:SetShown(not crewOn)

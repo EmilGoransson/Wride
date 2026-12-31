@@ -243,7 +243,7 @@ function D.Describe(c)
 		if c.summonFailed then return W.L["summon again"], "", "red" end
 		local what, right, colour = summonSays(c, t)
 		if what then return what, right, colour end
-		return c.crewRide and W.L["Crew ride"] or (N(c.tries) or 0) > 0 and W.L["summon again"] or W.L["ready to summon"], "", "white"
+		return c.crewRide and W.L["Crew ride"] or (N(c.tries) or 0) > 0 and W.L["summon again"] or W.L["ready to summon"], "", "text"
 	elseif st == "summoning" then
 		return W.Lf("summoning (%s)", c.caster == W.myKey and W.L["you"] or W.Str(dr("WhoShown", c.caster)) or "?"), "", "accent"
 	elseif st == "waiting" then

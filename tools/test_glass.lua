@@ -1,5 +1,5 @@
 -- Runs the window in a small mock client (tools/mock.lua): the Ride list, a ride from request to rating, the Drive tab with a crew and a
--- queue, the Map tab, Settings, and what combat allows. usage: lua5.1 tools/test_glass.lua [addonDir] [tocName]
+-- queue, the Map tab, Settings, the colour themes, and what combat allows. usage: lua5.1 tools/test_glass.lua [addonDir] [tocName]
 local dir, toc = arg[1] or ".", arg[2] or "Wride.toc"
 local failed = 0
 local function ok(name, good, got)
@@ -425,7 +425,7 @@ end
 ---------------------------------------------------------------------------
 
 UI.Show("settings") M.run(1)
-for _, text in ipairs({ "Window size", "Glass", "Sounds", "Minimap button", "one-tap ride", "Whisper back" }) do ok("settings: " .. text, shows(text)) end
+for _, text in ipairs({ "Window size", "Glass", "Colours", "Sounds", "Minimap button", "one-tap ride", "Whisper back" }) do ok("settings: " .. text, shows(text)) end
 M.click(shows("Minimap button").parent) M.run(1)
 ok("settings: the minimap button goes and the choice is kept", W.db.minimapHidden == true and not WuberMinimapButton:IsShown())
 M.click(shows("Minimap button").parent) M.run(1)
@@ -567,7 +567,8 @@ saved.theme, saved.fx, saved.eatsOff = "frost", "light", true
 saved.trips[#saved.trips + 1] = { dest = "Ratchet", price = 5000, at = 1 }
 local trips = #saved.trips
 start("WARLOCK", nil, saved)
-ok("saved: trips and old choices stay as they were", #WrideDB.trips == trips and WrideDB.theme == "frost" and WrideDB.fx == "light" and WrideDB.eatsOff == true)
+ok("saved: trips and old choices stay as they were", #WrideDB.trips == trips and WrideDB.fx == "light" and WrideDB.eatsOff == true)
+eq("saved: ... but a theme of Wuber's own is the default one now", WrideDB.theme, "blue")
 for _, l in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
 	start("WARLOCK", l)
 	driver("Cheap", 5000, "Ratchet") driver("Gratis", 0, "Booty Bay")
@@ -1723,6 +1724,252 @@ ok("no map data at all: the tab still opens and says so", shows("Position not sh
 W.drivers = {} redraw()
 ok("nobody online: one line says so", shows("No drivers online") and #pins() == 0)
 clean("no map data")
+
+---------------------------------------------------------------------------
+-- The colour themes
+---------------------------------------------------------------------------
+
+do
+	-- every colour there is, shown or not, in the order the parts were made; not the map's spare pieces, which are coloured when they are next laid
+	local function colours()
+		local t, map, spare = {}, mapPage(), {}
+		for _, list in ipairs({ map.tiles, map.glow }) do for _, piece in ipairs(list) do if not piece:IsShown() then spare[piece] = true end end end
+		for _, f in ipairs(M.frames) do
+			if not spare[f] and (f.kind == "texture" or f.kind == "font" or f.kind == "EditBox") then
+				local c = f.color
+				t[#t + 1] = { f = f, says = ("%s %s %s %.4f %.4f %.4f %.4f %s"):format(f.kind, tostring(f.file), f.text or "", c[1], c[2], c[3], c[4] or 1, tostring(f.desaturated)) }
+			end
+		end
+		return t
+	end
+	local function differ(a, b)
+		if #a ~= #b then return #a .. " and " .. #b .. " parts" end
+		for i, x in ipairs(a) do if x.says ~= b[i].says then return x.says .. " | " .. b[i].says end end
+	end
+	local function is(f, c, alpha)
+		local got = f.color
+		for i = 1, 3 do if math.abs(got[i] - c[i]) > 0.0001 then return false end end
+		return not alpha or math.abs((got[4] or 1) - alpha) < 0.0001
+	end
+	local function fillOf(s) return (s.fill or s).parts[1] end
+	local function dots() return shows("Colours").parent.dots end
+	local function pick(key)
+		W.db.theme = key
+		W.Fire("SETTINGS", "theme")
+	end
+	local function themeOf(key) for _, t in ipairs(W.Theme.THEMES) do if t.key == key then return t end end end
+	-- a Warlock who rides as well: every tab, a zone, a notice, the sum under a trade, a ride's end, the big button. Ends on the Map tab
+	local function everything()
+		openMap()
+		pointAt(expect(1414, world(1446, 0.2, 0.8)))
+		M.script(pinOf("Tana"), "OnClick", "LeftButton") M.run(1)
+		ui.mapPath, ui.mapSpot = { 1411 }, nil UI.RefreshNow() M.run(1)
+		UI.ShowDrive("console") M.run(1) UI.ShowDrive("crew") M.run(1)
+		UI.Show("settings") M.run(1)
+		UI.Toast("A warning", "warn") M.run(1)
+		ride("arrived", { id = "theme" })
+		M.units = { npc = { name = "Cheap" }, NPC = { name = "Cheap" } }
+		TradeFrame:Show() M.fire("TRADE_SHOW") M.run(1)
+		TradeFrame:Hide() M.fire("TRADE_CLOSED") M.units = {} W.ride = nil
+		UI.SelectTab("Ride") redraw() UI.SelectTab("Map") M.run(40) -- (the notices are over)
+	end
+
+	-- Wride Blue is what the window always had
+	start("MAGE")
+	local T, blue = W.Theme, W.Theme.THEMES[1]
+	eq("themes: Wride Blue is the default", W.db.theme .. " " .. T.theme.key, "blue blue")
+	do
+		local function say(c) return ("%.3f %.3f %.3f"):format(c[1], c[2], c[3]) end
+		local wrong
+		for name, want in pairs({ white = "1.000 1.000 1.000", text = "1.000 1.000 1.000", muted = "0.700 0.740 0.820", ink = "0.050 0.070 0.110", glass = "0.070 0.085 0.120",
+			accent = "0.360 0.660 1.000", pin = "0.360 0.660 1.000", rest = "0.700 0.740 0.820", red = "1.000 0.420 0.420", amber = "1.000 0.760 0.360" }) do
+			if say(T.C[name]) ~= want then wrong = name .. " " .. say(T.C[name]) end
+		end
+		for name, want in pairs({ tint = "0.500 0.580 0.720", sea = "0.150 0.190 0.250", zone = "0.780 0.900 1.000", glow = "0.160 0.480 1.000" }) do
+			if say(blue.map[name]) ~= want then wrong = name .. " " .. say(blue.map[name]) end
+		end
+		ok("themes: ... with the colours the window always had", not wrong and not blue.map.own and not blue.ring, wrong)
+	end
+	do -- each has every colour, and is known to the saved data
+		local wrong
+		for _, t in ipairs(T.THEMES) do
+			for _, name in ipairs({ "text", "muted", "glass", "accent", "amber" }) do if #(t.colours[name] or {}) ~= 3 then wrong = t.key .. " " .. name end end
+			for _, name in ipairs({ "tint", "zone", "sea", "glow" }) do if #(t.map[name] or {}) ~= 3 then wrong = t.key .. " " .. name end end
+			if t.colours.red or t.colours.ink or t.colours.white then wrong = t.key .. " changes what never changes" end
+			WrideDB = { theme = t.key }
+			if W.InitDB().theme ~= t.key then wrong = t.key .. " is not kept" end
+			-- dark words on the accent and the pins, light ones on the panel: at least 4.5 to 1
+			local function light(c) local s = 0 for i, k in ipairs({ 0.2126, 0.7152, 0.0722 }) do s = s + k * (c[i] <= 0.04045 and c[i] / 12.92 or ((c[i] + 0.055) / 1.055) ^ 2.4) end return s + 0.05 end
+			local ink, col = light(T.C.ink), t.colours
+			for name, ratio in pairs({ accent = light(col.accent) / ink, pin = light(col.pin or col.accent) / ink, text = light(col.text) / light(col.glass), muted = light(col.muted) / light(col.glass) }) do
+				if ratio < 4.5 then wrong = t.key .. " " .. name .. " " .. ratio end
+			end
+			if light(col.rest or col.muted) / ink < 3 then wrong = t.key .. " rest" end -- (a bold number)
+		end
+		eq("themes: four, each whole, readable, and kept after a reload", #T.THEMES .. " " .. tostring(wrong), "4 nil")
+		for _, bad in ipairs({ "classic", "frost", "shadow", "", 7, true, {} }) do
+			WrideDB = { theme = bad }
+			if W.InitDB().theme ~= "blue" then wrong = tostring(bad) end
+		end
+		WrideDB = {}
+		ok("themes: a missing or bad saved value is Wride Blue", not wrong and W.InitDB().theme == "blue", wrong)
+		W.db.theme = { "junk" }
+		T.ApplyTheme()
+		eq("themes: ... also when it goes bad later", T.theme.key, "blue")
+	end
+	do -- a colour given past T.Colour would not follow the theme
+		local past = {}
+		for _, file in ipairs(M.files(dir, toc)) do if file:find("^Glass/") or file == "Drive/Button.lua" then
+			local n = 0
+			for l in io.lines(dir .. "/" .. file) do
+				n = n + 1
+				if l:find(":SetTextColor(", 1, true) or (l:find(":SetVertexColor(", 1, true) and file ~= "Glass/Map.lua") then past[#past + 1] = file .. ":" .. n end
+			end
+		end end
+		ok("themes: every text and texture is coloured by name", #past == 0, table.concat(past, ", "))
+	end
+
+	-- A switch gives the same as a login with that theme, on all there is, and back again gives what was there
+	for _, key in ipairs({ "forever", "violet", "moon" }) do
+		start("WARLOCK", nil, { theme = key })
+		eq("themes (" .. key .. "): the saved one is on at login", W.Theme.theme.key, key)
+		everything()
+		local fresh = colours()
+		start("WARLOCK")
+		everything()
+		local first = colours()
+		local function switch(to) -- (a hidden tab's words are set when it is next shown)
+			pick(to) M.run(1)
+			UI.SelectTab("Settings") UI.SelectTab("Map") M.run(1)
+		end
+		switch(key)
+		local after = colours()
+		ok("themes (" .. key .. "): a switch recolours what is there", differ(first, after))
+		eq("themes (" .. key .. "): ... all of it, as if it had been on from the start", differ(fresh, after), nil)
+		ok("themes (" .. key .. "): the panels keep their solidity", is(fillOf(WuberFrame.surface), themeOf(key).colours.glass, 0.8)
+			and is(fillOf(WuberDriveButton.face), themeOf(key).colours.glass, 0.8) and is(WuberMinimapButton.kids[1], themeOf(key).colours.glass, 0.9))
+		switch("blue")
+		eq("themes (" .. key .. "): and back again, exactly", differ(first, colours()), nil)
+		clean("themes (" .. key .. ")")
+	end
+
+	-- on each tab at once, without a moment's wait
+	start("WARLOCK")
+	openMap()
+	for _, tab in ipairs({ "Ride", "Drive", "Settings", "Map" }) do
+		UI.SelectTab(tab) M.run(1)
+		pick("violet")
+		local t = themeOf("violet").colours
+		ok("themes: at once on the tab " .. tab, is(fillOf(WuberFrame.tabs[tab].surface), t.accent, 0.92) and is(WuberFrame.tabs[tab].label, W.Theme.C.ink)
+			and is(WuberFrame.close.icon, t.muted) and is(fillOf(WuberFrame.surface), t.glass, 0.8))
+		if tab == "Ride" then ok("themes: ... a row's price, place and button", is(rows()[1].place, t.muted) and is(fillOf(rows()[1].request.surface), t.accent)) end
+		pick("blue") M.run(0.5)
+	end
+	clean("themes: each tab")
+
+	-- the map
+	do
+		local f = mapPage()
+		local function art(want, grey)
+			for _, t in ipairs(f.tiles) do if t:IsVisible() and (not is(t, want) or t.desaturated ~= grey) then return table.concat(t.color, " ") .. " " .. tostring(t.desaturated) end end
+			return tiles() == 0 and "no art" or nil
+		end
+		eq("theme map: blue over grey art", art(blue.map.tint, true), nil)
+		ok("theme map: no ring round the player's own dot", f.me:IsVisible() and not f.me.ring:IsVisible())
+		for _, key in ipairs({ "forever", "violet", "moon", "blue" }) do
+			local t = themeOf(key)
+			M.point(5, 5)
+			pointAt(expect(1414, world(1446, 0.2, 0.8)))
+			local was = glow()[1]
+			ok("theme map (" .. key .. "): (a zone glows)", was)
+			pick(key)
+			eq("theme map (" .. key .. "): the continents", art(t.map.tint, not t.map.own), nil)
+			tick() M.run(0.2)
+			local lit = #glow() > 0
+			for _, g in ipairs(glow()) do lit = lit and is(g, t.map.glow) end
+			ok("theme map (" .. key .. "): the glow under a still pointer is the new one", lit, #glow())
+			ok("theme map (" .. key .. "): the pins", is(fillOf(pinOf("Orgy").surface), t.colours.pin or t.colours.accent, 1)
+				and is(fillOf(pinOf("Boot").surface), t.colours.rest or t.colours.muted, 1) and is(fillOf(f.goal.surface), t.colours.pin or t.colours.accent, 0.35)
+				and is(fillOf(f.me.surface), { 1, 1, 1 }, 1))
+			eq("theme map (" .. key .. "): a ring round the player's own dot", f.me.ring:IsVisible(), t.ring == true)
+			ui.mapPath = { 1411 } UI.RefreshNow()
+			eq("theme map (" .. key .. "): an opened zone", art(t.map.zone, not t.map.own), nil)
+			-- with the tab hidden, and with the window shut
+			UI.SelectTab("Settings") M.run(1) pick("violet") pick("moon") UI.SelectTab("Map")
+			eq("theme map (" .. key .. "): changed on the Settings tab", art(themeOf("moon").map.zone, true), nil)
+			pick(key) ui.mapPath = {} UI.RefreshNow()
+			UI.Toggle(false) pick("forever") M.run(1) UI.Toggle(true) UI.SelectTab("Map")
+			eq("theme map (" .. key .. "): changed with the window shut", art(themeOf("forever").map.tint, false), nil)
+			pick(key) M.run(1)
+		end
+		ok("theme map: in WoW Forever the pins are not the accent", themeOf("forever").colours.pin and themeOf("forever").colours.pin[3] == 1)
+		clean("theme map")
+		start("MAGE", nil, { theme = "forever" })
+		openMap({ noart = true })
+		eq("theme map: without art, the theme's sea", mapPage().tiles[1].file .. " " .. tostring(mapPage().tiles[1].desaturated), "color false")
+		clean("theme map: noart")
+	end
+
+	-- in a fight, with the big button (a secure one) in sight
+	start("WARLOCK")
+	openMap() UI.ShowDrive("console") M.run(2)
+	M.combat(true) M.run(1)
+	pick("forever") M.run(1)
+	ok("themes: in a fight too, the big button as well", WuberDriveButton:IsVisible() and is(fillOf(WuberDriveButton.face), themeOf("forever").colours.glass, 0.8)
+		and is(WuberDriveButton.title, themeOf("forever").colours.text))
+	for _, tab in ipairs({ "Ride", "Map", "Settings" }) do UI.SelectTab(tab) M.run(1) end
+	M.click(dots()[3]) M.run(1)
+	eq("themes: ... by a click", W.db.theme .. " " .. W.Theme.theme.key, "violet violet")
+	M.combat(false) M.run(1)
+	clean("themes: combat")
+
+	-- the row in Settings
+	start("WARLOCK")
+	W.db.sound = true
+	UI.Show("settings") M.run(1)
+	local row = shows("Colours").parent
+	ok("theme row: right under Glass", math.abs(shows("Glass").parent:GetTop() - row:GetTop() - 44) < 0.001 and row:GetTop() - shows("Sounds").parent:GetTop() == 44)
+	for i, t in ipairs(W.Theme.THEMES) do
+		local b, sounds = dots()[i], 0
+		local sound = W.Sound
+		W.Sound = function(name) if name == "click" then sounds = sounds + 1 end return sound(name) end
+		M.click(b)
+		W.Sound = sound
+		eq("theme row (" .. t.key .. "): a click picks it, with the click's sound", W.db.theme .. " " .. W.Theme.theme.key .. " " .. sounds, t.key .. " " .. t.key .. " 1")
+		eq("theme row (" .. t.key .. "): its name stands beside the label, and in the tip", row.name:GetText() .. "/" .. tipText(), t.name .. "/" .. t.name)
+		local wrong
+		for j, other in ipairs(dots()) do
+			local c = W.Theme.THEMES[j].colours
+			if not is(fillOf(other.ring), { 1, 1, 1 }, i == j and 1 or 0.22) then wrong = "ring " .. j end
+			if not is(fillOf(other.face.surface), c.glass, 1) or not is(other.face.half, c.accent, 1) then wrong = "dot " .. j end
+			if other:GetWidth() ~= 28 or other:GetHeight() ~= 28 or (j > 1 and math.abs(other:GetLeft() - dots()[j - 1]:GetRight() - 10) > 0.001) then wrong = "place " .. j end
+		end
+		ok("theme row (" .. t.key .. "): the white ring is on that dot alone, each dot in its own colours", not wrong, wrong)
+		ok("theme row (" .. t.key .. "): the name is whole and quiet", is(row.name, t.colours.muted) and row.name:GetStringWidth() <= row.name:GetWidth(), row.name:GetWidth())
+	end
+	eq("theme row: the dots end at the row's edge", dots()[4]:GetRight(), row:GetRight())
+	pick("forever")
+	eq("theme row: it follows a change from elsewhere", row.name:GetText(), "WoW Forever")
+	M.mouse = nil
+	clean("theme row")
+	local saved = WrideDB
+	start("WARLOCK", nil, saved)
+	eq("themes: kept after a reload", W.db.theme .. " " .. W.Theme.theme.key, "forever forever")
+	for _, l in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+		start("WARLOCK", l, { theme = "forever" })
+		UI.Show("settings") M.run(1)
+		local word = shows(W.L["Colours"])
+		local r2 = word and word.parent
+		ok("theme row (" .. l .. "): translated, the label and the longest name whole beside the dots", r2 and rawget(r2, "dots") and (l == "enUS" or W.L["Colours"] ~= "Colours")
+			and word:GetRight() < r2.name:GetLeft() and r2.name:GetStringWidth() <= r2.name:GetWidth() and r2.name:GetRight() < r2.dots[1]:GetLeft())
+		local last = shows(W.L["Whisper back to public requests"]).parent
+		ok("theme row (" .. l .. "): the last row is still on the page", last:GetBottom() > WuberFrame:GetBottom() + 16)
+		-- (a label longer than any of these is made smaller, and leaves the name its room)
+		r2.label:SetText("Colours of the window")
+		ok("theme row (" .. l .. "): a long label goes smaller", r2.name:GetStringWidth() <= r2.name:GetWidth() and r2.label:GetRight() < r2.name:GetLeft(), r2.name:GetWidth())
+		clean("theme row (" .. l .. ")")
+	end
+end
 
 -- words set before the game has loaded their font are drawn blank until they are set again
 start("WARLOCK")
