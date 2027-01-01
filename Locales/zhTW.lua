@@ -4979,6 +4979,18 @@ L["Pick your window size, request a summon on the first click, and enjoy Wride E
 L["Glass"] = "玻璃"
 L["Colours"] = "顏色"
 
+-- Glass/ThemeEditor.lua, Glass/Widgets.lua
+L["My theme"] = "我的主題"
+L["Click to change its colours."] = "點擊更改顏色。"
+L["Panels"] = "面板"
+L["Buttons"] = "按鈕"
+L["Quiet text"] = "次要文字"
+L["Pins"] = "標記"
+L["Zone glow"] = "區域光暈"
+L["More colours"] = "更多顏色"
+L["Start from"] = "起始主題"
+L["Hard to read"] = "難以閱讀"
+
 -- Glass/Conflict.lua
 L["Turn off"] = "關閉"
 L["%d similar addons are also on"] = "另有 %d 個類似插件已啟用"

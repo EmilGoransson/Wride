@@ -288,7 +288,7 @@ local function build(body)
 	f.slot = CreateFrame("Frame", nil, f)
 	f.slot:SetPoint("BOTTOMLEFT")
 	f.slot:SetSize(INNER, SLOT)
-	T.Surface(f.slot, "white", 0.06, 16)
+	T.Surface(f.slot, "veil", 0.06, 16)
 	return f
 end
 

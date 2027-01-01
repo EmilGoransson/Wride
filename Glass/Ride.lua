@@ -142,7 +142,7 @@ local function newRow(body, low, wide)
 	r.tag = CreateFrame("Frame", nil, r)
 	r.tag:SetSize(60, 16)
 	r.tag.surface = T.Surface(r.tag, "muted", 0.92, 8, true)
-	r.state = T.Text(r.tag, "caption", "ink", "CENTER", "bold")
+	r.state = T.Text(r.tag, "caption", "onmuted", "CENTER", "bold")
 	r.state:SetPoint("CENTER")
 	T.Fit(r.state, STATE)
 	r.request = G.Button(r, low and 74 or 86, low and 30 or 34, "main", W.L["Request"])
@@ -151,7 +151,7 @@ local function newRow(body, low, wide)
 		r.cheap = CreateFrame("Frame", nil, r)
 		r.cheap:SetSize(60, 16)
 		T.Surface(r.cheap, "accent", 0.92, 8, true)
-		r.cheap.text = T.Text(r.cheap, "caption", "ink", "CENTER", "bold")
+		r.cheap.text = T.Text(r.cheap, "caption", "onaccent", "CENTER", "bold")
 		r.cheap.text:SetPoint("CENTER")
 		r.cheap.text:SetText(W.L["Cheapest"])
 	end
@@ -173,7 +173,10 @@ local function lay(r, right, danger, state, colour, cheapest, place)
 	r.price:SetPoint("RIGHT", r, "RIGHT", -right, 0)
 	r.state:SetText(state)
 	r.tag:SetShown(state ~= nil)
-	if state then r.tag.surface:SetColor(colour, 0.92) end
+	if state then
+		r.tag.surface:SetColor(colour, 0.92)
+		T.Colour(r.state, colour == "muted" and "onmuted" or "ink")
+	end
 	if r.cheap then r.cheap:SetShown(cheapest) end
 	local mark = state and r.tag or cheapest and r.cheap or nil
 	local wide = mark and widthOf(mark == r.tag and r.state or r.cheap.text, STATE) + 14 or 0
@@ -211,8 +214,8 @@ local function lay(r, right, danger, state, colour, cheapest, place)
 	end
 	T.Fit(r.place, math.max(20, left))
 
-	r.surface:SetColor(cheapest and "accent" or "white", cheapest and 0.16 or 0.06)
-	r.surface.rim:SetColor(cheapest and "accent" or "white", cheapest and 1 or 0.22)
+	r.surface:SetColor(cheapest and "accent" or "veil", cheapest and 0.16 or 0.06)
+	r.surface.rim:SetColor(cheapest and "accent" or "veil", cheapest and 1 or 0.22)
 end
 
 -- dim: nobody can have that price now

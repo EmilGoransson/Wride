@@ -71,7 +71,7 @@ local function draw(n)
 	n.at = now()
 	local kind = KIND[n.kind] or PLAIN
 	local label, fn = actionOf(n.button)
-	frame.surface.rim:SetColor(kind.red and "red" or "white", kind.red and 0.8 or 0.42)
+	frame.surface.rim:SetColor(kind.red and "red" or "veil", kind.red and 0.8 or 0.42)
 	frame.action:SetShown(label ~= nil)
 	if label then
 		frame.action:SetLabel(label)

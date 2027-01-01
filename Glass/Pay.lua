@@ -115,7 +115,7 @@ local function drawStrip(text, warn)
 	strip.text:SetWidth(width - 28)
 	strip.text:SetText(text)
 	T.Colour(strip.text, warn and "red" or "text")
-	strip.surface.rim:SetColor(warn and "red" or "white", warn and 0.9 or 0.42)
+	strip.surface.rim:SetColor(warn and "red" or "veil", warn and 0.9 or 0.42)
 	strip:SetSize(width, math.max(44, math.ceil(N(strip.text:GetStringHeight()) or 0) + 22))
 	strip.warn = warn or nil
 	strip:Show()

@@ -3747,7 +3747,7 @@ L["Wride summons Ratchet 50s"] = "Wride 소환 래칫 50s"
 L["C_Map world positions"] = "C_Map 세계 좌표"
 L["Request"] = "요청"
 L["Send"] = "보내기"
-L["Text"] = "문구"
+L["Text"] = "글자"
 L["Command"] = "명령어"
 L["Readiness"] = "준비 상태"
 L["Bug"] = "버그"
@@ -4978,6 +4978,18 @@ L["Pick your window size, request a summon on the first click, and enjoy Wride E
 -- (2.9.1) Living Themes Glass slider
 L["Glass"] = "유리"
 L["Colours"] = "색상"
+
+-- Glass/ThemeEditor.lua, Glass/Widgets.lua
+L["My theme"] = "내 테마"
+L["Click to change its colours."] = "클릭하면 색상을 바꿀 수 있습니다."
+L["Panels"] = "패널"
+L["Buttons"] = "버튼"
+L["Quiet text"] = "흐린 글자"
+L["Pins"] = "핀"
+L["Zone glow"] = "지역 빛"
+L["More colours"] = "색상 더 보기"
+L["Start from"] = "시작할 테마"
+L["Hard to read"] = "읽기 어려움"
 
 -- Glass/Conflict.lua
 L["Turn off"] = "끄기"

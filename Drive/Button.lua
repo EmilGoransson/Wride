@@ -468,7 +468,9 @@ local function paint(b, plan, combat)
 	b.title:SetText(plan.title or "")
 	local sub = subWords(plan) or ""
 	b.words = sub
-	b.sub:SetText(((combat and not plan.paused) and ("|cffff8080" .. W.L["in combat"] .. "|r  ") or "") .. sub)
+	-- (the pale red can't be read on a light panel: the words' own colour there)
+	local fight = T.C.veil == T.C.white and "|cffff8080" .. W.L["in combat"] .. "|r" or W.L["in combat"]
+	b.sub:SetText(((combat and not plan.paused) and (fight .. "  ") or "") .. sub)
 	layoutWords(b)
 	-- a click is due here and the window is closed: a mark on the minimap button
 	local due = (plan.type ~= nil or plan.color == "alert" or plan.lead ~= nil) and not boxOf(WuberFrame)
@@ -674,7 +676,8 @@ local function skinButton(b)
 	b.bar:Hide()
 	local light = b:CreateTexture(nil, "HIGHLIGHT")
 	light:SetAllPoints(b)
-	light:SetColorTexture(1, 1, 1, 0.05)
+	light:SetColorTexture(1, 1, 1, 1)
+	T.Colour(light, "veil", 0.05)
 	b.title = T.Text(b, "display", "text", "LEFT", "bold")
 	b.sub = T.Text(b, "body", "text", "LEFT", "regular")
 	b.sub:SetWordWrap(true)

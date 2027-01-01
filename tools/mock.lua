@@ -22,7 +22,7 @@ local GUARDED = { Show = 1, Hide = 1, SetShown = 1, SetPoint = 1, ClearAllPoints
 local NOOP = {}
 for name in ([[SetClampedToScreen SetMovable RegisterForDrag RegisterForClicks SetToplevel SetAutoFocus SetMaxLetters SetNumeric EnableMouseWheel
 	HighlightText SetTextInsets SetMultiLine SetCountInvisibleLetters EnableKeyboard SetPropagateKeyboardInput SetJustifyV SetMaxLines SetNonSpaceWrap SetSpacing
-	SetShadowOffset SetShadowColor SetHitRectInsets RegisterUnitEvent UnregisterAllEvents SetClipsChildren SetUserPlaced
+	SetShadowOffset SetHitRectInsets RegisterUnitEvent UnregisterAllEvents SetClipsChildren SetUserPlaced
 	SetDontSavePosition Raise Lower SetIgnoreParentScale SetSnapToPixelGrid SetTexelSnappingBias LockHighlight UnlockHighlight SetHyperlinksEnabled
 	SetPassThroughButtons SetMouseClickEnabled SetMouseMotionEnabled SetFlattensRenderLayers SetIgnoreParentAlpha]]):gmatch("%S+") do NOOP[name] = function() end end
 
@@ -205,6 +205,7 @@ function Methods.SetFormattedText(f, ...) f.text = string.format(...) end
 function Methods.SetFont(f, p, px) f.font, f.px = p, px return true end
 function Methods.GetFont(f) return f.font, f.px, "" end
 function Methods.SetTextColor(f, ...) f.color = { ... } end
+function Methods.SetShadowColor(f, ...) f.shadow = { ... } end
 function Methods.GetTextColor(f) return unpack(f.color) end
 function Methods.SetJustifyH(f, j) f.justify = j end
 function Methods.SetWordWrap(f, on) f.wrap = on end
