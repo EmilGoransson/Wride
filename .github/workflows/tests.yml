@@ -1,0 +1,31 @@
+name: Tests
+
+# A pull request can only be merged when these pass (the ruleset "Tests must pass" on main names the three jobs).
+# release-*: a release's own commit is tested here first, so that main accepts it.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - "release-*"
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ${{ matrix.script }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [test, test_import, test_glass]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+      - name: Run the tests
+        run: lua5.1 tools/${{ matrix.script }}.lua
