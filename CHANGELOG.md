@@ -2,7 +2,7 @@
 
 Each version's part of this file becomes the text of its release on GitHub.
 
-## Unreleased
+## 1.2.1
 
 **Fixes**
 - Ride, Drive and Settings have the same margins as the Map tab, and so has the row of buttons at the top. The list of Warlocks ends where the map does
