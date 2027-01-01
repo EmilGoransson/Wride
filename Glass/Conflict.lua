@@ -180,7 +180,7 @@ function Mod.BannerDue() return later == true end
 local function buildBanner(win)
 	local w = W.Mod("Glass.Window").INNER
 	local b = G.Box(win, w, 32)
-	b:SetPoint("BOTTOM", win, "BOTTOM", 0, 12)
+	b:SetPoint("BOTTOM", win, "BOTTOM", 0, 14)
 	b.mark = CreateFrame("Frame", nil, b)
 	b.mark:SetSize(8, 8)
 	b.mark:SetPoint("LEFT", b, "LEFT", 12, 0)

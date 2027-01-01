@@ -20,10 +20,10 @@ local Mod = W.Module("Glass.Map", { "Data.MapPieces", "Glass.Window", "Glass.Rid
 local S, Sec, Win, Ride = W.Mod("Glass.State"), W.Mod("Glass.Secure"), W.Mod("Glass.Window"), W.Mod("Glass.Ride")
 local T, G, UI, ui = W.Theme, W.Glass, W.UI, S.ui
 local call, N = S.call, W.Num
-local INNER, BODY, REACH = Win.INNER, Win.BODY, Win.REACH
-local WIDE, TALL = INNER + 2 * REACH, BODY + REACH -- the map's size
+local INNER, BODY = Win.INNER, Win.BODY
+local WIDE, TALL = INNER, BODY -- the map's size
 
-local CARD, GAP, HEAD, EDGE = 56, 8, 34, 6 -- CARD: a clicked Warlock's row on the map; HEAD: an opened zone's heading
+local CARD, GAP, HEAD, EDGE = Ride.ROW, 8, 34, 6 -- CARD: a clicked Warlock's row on the map; HEAD: an opened zone's heading
 local ROOM = 8 -- round that row, and under the label
 local SMALL, TITLE = 200, 34 -- the map's height with a list open; the list's heading, with its gaps
 local STEP, SHOWN = Ride.LOW + 6, 4 -- a row of the list with its gap; how many fit
@@ -1003,7 +1003,7 @@ Win.Page("Map", function(body)
 	f.tiles, f.sea, f.glow, f.pins, f.names = {}, {}, {}, {}, {}
 	f.map = G.Box(f, WIDE, TALL, "Button")
 	for _, t in ipairs(f.map.surface.rim.parts) do t:SetDrawLayer("BORDER", 2) end -- (over the sea)
-	f.map:SetPoint("TOPLEFT", f, "TOPLEFT", -REACH, 0)
+	f.map:SetPoint("TOPLEFT")
 	f.map:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	G.Script(f.map, "OnClick", function(_, button) mapClick(f, button) end)
 	G.Script(f.map, "OnEnter", function() startHover(f) end)
