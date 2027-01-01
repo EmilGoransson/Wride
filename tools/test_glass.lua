@@ -262,7 +262,7 @@ do
 	ride("summoning", { id = "low" })
 	eq("ride: a button alone is at the bottom", at("Cancel ride"), 0)
 	ride("arrived", { id = "low" })
-	eq("ride: over the small button when there are two", at("Pay 50s"), 46)
+	eq("ride: over the small button when there are two", at("Pay 50s"), 42)
 	ride("summoning", { id = "low2" })
 	eq("ride: and back at the bottom", at("Cancel ride"), 0)
 end
@@ -1337,7 +1337,7 @@ do
 		ok("size: the same room round the map as over the tabs", f.map:GetWidth() == WIDE and f.map:GetHeight() == TALL and win:GetTop() - f.map:GetTop() == 56
 			and f.map:GetBottom() == win:GetBottom() + 14 and f.map:GetLeft() == win:GetLeft() + 14 and f.map:GetRight() == win:GetRight() - 14 and win:GetTop() - win.close:GetTop() == 14)
 		local body = f.parent
-		ok("size: the pages' own room is what it was", body:GetWidth() == 348 and body:GetHeight() == 428 and body:GetLeft() == win:GetLeft() + 16 and win:GetTop() - body:GetTop() == 56)
+		ok("size: every page has the same room", body:GetWidth() == 352 and body:GetHeight() == 430 and body:GetLeft() == win:GetLeft() + 14 and win:GetTop() - body:GetTop() == 56)
 		-- yards to a unit: 348 x 364 showed Kalimdor's 0.97 of 24533.2 yards on 340, and the Eastern Kingdoms' 0.97 of 23466.5
 		local k = f.panes[1].h / ((f.panes[1].v1 - f.panes[1].v0) * 24533.2)
 		local a, b = k / (340 / (0.97 * 24533.2)), k / (340 / (0.97 * 23466.5))
@@ -1407,7 +1407,7 @@ do
 	ok("small map: the same width and corners", f.map:GetHeight() == 200 and f.map:GetWidth() == WIDE and seaAt(0.5, 199.5) == 0 and seaAt(WIDE - 0.5, 199.5) == 0 and seaAt(CORNER + 1, 199.5) == 1)
 	do
 		local l = f.list
-		ok("small map: the list under it keeps the usual margins", l:GetLeft() == WuberFrame:GetLeft() + 16 and l:GetRight() == WuberFrame:GetRight() - 16 and l:GetTop() == f.map:GetBottom())
+		ok("small map: the list under it keeps the usual margins", l:GetLeft() == WuberFrame:GetLeft() + 14 and l:GetRight() == WuberFrame:GetRight() - 14 and l:GetTop() == f.map:GetBottom())
 	end
 	M.click(pinOf("Tana"))
 	do -- a client that can't shade: plain sea, and nothing else is lost
@@ -1484,7 +1484,7 @@ do
 	M.click(pinOf("Orgy")) M.run(1)
 	do
 		local x0, y0, x1, y1 = box(f.card)
-		ok("row: on the map, 8 from its sides and its bottom", x0 == 8 and x1 == WIDE - 8 and y1 == TALL - 8 and y1 - y0 == 56)
+		ok("row: on the map, 8 from its sides and its bottom", x0 == 8 and x1 == WIDE - 8 and y1 == TALL - 8 and y1 - y0 == 58)
 		ok("row: ... which keeps its size", f.map:GetHeight() == TALL and #f.panes == 2)
 		local glass, lowest = f.float.kids[1], f.card:GetFrameLevel()
 		ok("row: ... on nearly solid glass, above every pin", glass.color[4] > 0.9 and lowest > pinOf("South").danger:GetFrameLevel() and lowest > pinOf("Orgy").danger:GetFrameLevel() + 1)
@@ -2029,6 +2029,35 @@ do
 	redraw("RIDE") clean("summon")
 end
 
+
+do -- every tab has the Map's margins
+	local function near(a, b) return a ~= nil and math.abs(a - b) < 0.01 end
+	start("WARLOCK")
+	for i = 1, 9 do driver("Lock" .. i, i * 1000, "Orgrimmar") end
+	UI.Toggle(true) UI.SelectTab("Map") M.run(1)
+	local win, map = WuberFrame, W.Mod("Glass.Window").PageOf("Map").frame.map
+	local l, r, b = map:GetLeft(), map:GetRight(), map:GetBottom()
+	ok("margins: 14 round the map", near(l - win:GetLeft(), 14) and near(win:GetRight() - r, 14) and near(b - win:GetBottom(), 14))
+	ok("margins: the tabs and the close button too", near(win.tabs.Ride:GetLeft(), l) and near(win.close:GetRight(), r) and near(win:GetTop() - win.close:GetTop(), 14))
+	UI.SelectTab("Ride") M.run(1)
+	local list = rows()
+	local scroll = list[1].parent.parent
+	ok("margins: Ride, its rows and where its list ends", near(list[1]:GetLeft(), l) and near(list[1]:GetRight(), r) and near(scroll:GetBottom(), b) and near(list[6]:GetBottom(), b))
+	for _ = 1, 20 do scroll.Wheel(-1) end
+	ok("margins: ... scrolled to the end, no further", near(scroll.at, 3 * 64), scroll.at)
+	UI.SelectTab("Settings") M.run(1)
+	local row = shows(W.L["Window size"]).parent
+	ok("margins: Settings", near(row:GetLeft(), l) and near(row.more:GetRight(), r))
+	UI.SelectTab("Drive") M.run(1)
+	ok("margins: Drive", button("Open") and near(button("Open"):GetLeft(), l))
+	W.ride = { id = "ride-m", state = "accepted", driver = "Lock1", driverKey = "lock1", addr = "Lock1", dest = "Orgrimmar", price = 1000, at = M.now }
+	UI.SelectTab("Ride") M.run(1)
+	local low
+	for _, f in ipairs(M.frames) do if rawget(f, "label") and f.kind == "Button" and M.visible(f) and f:GetBottom() and (not low or f:GetBottom() < low:GetBottom()) and f:GetWidth() > 300 then low = f end end
+	ok("margins: Ride, its lowest button during a ride", low and near(low:GetBottom(), b) and near(low:GetLeft(), l) and near(low:GetRight(), r), low and low.label.text)
+	W.ClearRide()
+	clean("margins")
+end
 -- a client that knows less
 for _, o in ipairs({ "noart", "noworld", "noat" }) do
 	start("MAGE")
@@ -2693,7 +2722,7 @@ do
 			W.Theme.SetMine("text", 0.1, 0.1, 0.1) W.Fire("SETTINGS", "theme") M.run(1)
 			local wrong
 			if e.note:GetText() == "" then wrong = "no note" end
-			local floor = WuberFrame:GetTop() - 56 - 428
+			local floor = WuberFrame:GetTop() - 56 - 430
 			for _, part in ipairs(PARTS) do
 				e.Pick(part)
 				if e.name:GetStringWidth() > e.name:GetWidth() or e.name:GetRight() > e.more:GetLeft() then wrong = "cut: " .. e.name:GetText() end
@@ -2827,7 +2856,7 @@ do
 		eq("banner (" .. tab .. "): it says so", f and f.text:GetText(), "Wyft is also on")
 		eq("banner (" .. tab .. "): under the page, whole", inside(f), nil)
 		local body
-		for _, k in ipairs(win.kids) do if k.w == 348 and k.h == 428 and M.visible(k) then body = k end end
+		for _, k in ipairs(win.kids) do if k.w == 352 and k.h == 430 and M.visible(k) then body = k end end
 		ok("banner (" .. tab .. "): the page has its size and place", body and near(win:GetTop() - body:GetTop(), 56))
 		if tab == "Map" then
 			local m = W.Mod("Glass.Window").PageOf("Map").frame

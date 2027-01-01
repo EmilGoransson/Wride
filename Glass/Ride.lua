@@ -1,7 +1,7 @@
 -- Module: Glass.Ride
 -- Purpose: the Ride tab. A search box and one row for each Warlock (name, place, price, Request), the cheapest free one on top;
 --   while a ride or a booking is on, that ride instead: the driver, the step, the price and one main button.
--- API: UI.SetSearch; from this module: Match (tools/test_glass.lua); NewRow, DrawRow, LOW, Tip (Glass.Map: a Warlock looks the same there)
+-- API: UI.SetSearch; from this module: Match (tools/test_glass.lua); NewRow, DrawRow, ROW, LOW, Tip (Glass.Map: a Warlock looks the same there)
 -- From: Wuber's UI/Rider (Cards: the search; Ride, Done: the words of each step)
 local _, W = ...
 local Mod = W.Module("Glass.Ride", { "Glass.Window", "Glass.Secure", "Glass.Pay", "Glass.Notice" })
@@ -71,10 +71,10 @@ end
 -- The list
 ---------------------------------------------------------------------------
 
-local ROW, GAP, SEARCH = 56, 6, 42
+local ROW, GAP, SEARCH = 58, 6, 44 -- (six rows then end where the page does)
 local LOW = 44 -- the low row of the Map tab's list
-Mod.LOW = LOW
-local VIEW = math.floor((BODY - SEARCH - 8) / (ROW + GAP)) * (ROW + GAP)
+Mod.ROW, Mod.LOW = ROW, LOW
+local VIEW = math.floor((BODY - SEARCH - 8 + GAP) / (ROW + GAP)) * (ROW + GAP) - GAP
 
 -- a driver without a title of their own has their name there
 local function titled(d)
@@ -308,7 +308,7 @@ local function drawList(f)
 	end
 	for _, d in ipairs(list) do drawDriver(row(), d) end
 	for i = n + 1, #f.rows do f.rows[i]:Hide() end
-	f.scroll:SetContent(math.max(1, n) * (ROW + GAP))
+	f.scroll:SetContent(math.max(1, n) * (ROW + GAP) - GAP)
 	f.empty:SetShown(n == 0)
 	f.ping:SetShown(n == 0)
 	if n == 0 then
@@ -508,15 +508,15 @@ local function buildActive(body)
 	f.choices = {}
 	for i = 1, 5 do
 		local b = G.Button(f, 60, 32, "plain", "", function(self) self.pick() end)
-		b:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", (i - 1) * 72, 108)
+		b:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", (i - 1) * 73, 104)
 		f.choices[i] = b
 	end
 
 	f.main = G.Button(f, INNER, 46, "main", "")
-	f.main:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 46)
-	f.mainAt = 46
+	f.main:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 42)
+	f.mainAt = 42
 	f.small = G.Button(f, INNER, 34, "plain", "")
-	f.small:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 4)
+	f.small:SetPoint("BOTTOMLEFT")
 	for _, b in ipairs({ f.main, f.small }) do
 		G.Script(b, "OnClick", function(self)
 			-- a button whose job changed a moment ago: this click was meant for the old one
@@ -583,7 +583,7 @@ local function drawActive(f, rv, bs)
 	local main, small = buttonsOf(rv, bs)
 	setButton(f.main, main)
 	setButton(f.small, small)
-	placeMain(f, small and 46 or 0)
+	placeMain(f, small and 42 or 0)
 
 	local list
 	if rv and (rv.state == "arrived" or rv.state == "paying") and (rv.price or 0) > 0 then
